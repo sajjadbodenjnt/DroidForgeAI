@@ -20,8 +20,11 @@ class GitHubBuildClient(private val context: Context, private val token: String)
         }
         val archive = File(context.cacheDir, "project-upload.zip")
         zipDirectory(projectDirectory, archive)
+        require(archive.length() <= 80L * 1024L * 1024L) {
+            "Project ZIP is larger than the GitHub Contents API 80 MiB safety limit. Use a smaller archive."
+        }
         val archivePath = "incoming/project-${System.currentTimeMillis()}.zip"
-        onStatus("Uploading project archive to private build input path…")
+        onStatus("Uploading project archive to repository build input…")
         val payload = JSONObject()
             .put("message", "Queue DroidForgeAI remote APK build")
             .put("content", Base64.encodeToString(archive.readBytes(), Base64.NO_WRAP))
@@ -58,6 +61,15 @@ class GitHubBuildClient(private val context: Context, private val token: String)
             }
         }
         require(apk.isFile && apk.length() > 0) { "Artifact ZIP did not contain an APK." }
+        try {
+            val metadata = jsonRequest("GET", "/contents/$archivePath?ref=$branch")
+            request("DELETE", "/contents/$archivePath", JSONObject()
+                .put("message", "Remove temporary DroidForgeAI build input")
+                .put("sha", metadata.getString("sha"))
+                .put("branch", branch).toString())
+        } catch (_: Exception) {
+            // A failed cleanup does not invalidate the downloaded APK; remove the input manually if needed.
+        }
         archive.delete()
         return apk
     }
@@ -111,8 +123,10 @@ class GitHubBuildClient(private val context: Context, private val token: String)
         connection.setRequestProperty("Content-Type", "application/json")
         connection.connectTimeout = 30_000
         connection.readTimeout = 120_000
-        connection.doOutput = true
-        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        if (method in setOf("POST", "PUT", "PATCH", "DELETE") && body.isNotEmpty()) {
+            connection.doOutput = true
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        }
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
