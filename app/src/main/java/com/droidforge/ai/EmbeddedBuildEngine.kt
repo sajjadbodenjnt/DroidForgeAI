@@ -73,23 +73,32 @@ class EmbeddedBuildEngine(context: Context) {
             }
             .start()
         val log = StringBuilder()
-        process.inputStream.bufferedReader().useLines { lines ->
-            lines.forEach { line ->
-                if (log.length < 1_000_000) log.append(line).append('\n')
-                onLog(line)
+        val reader = Thread {
+            process.inputStream.bufferedReader().useLines { lines ->
+                lines.forEach { line ->
+                    synchronized(log) {
+                        if (log.length < 1_000_000) log.append(line).append('\n')
+                    }
+                    onLog(line)
+                }
             }
-        }
+        }.apply { name = "DroidForge-Gradle-Log"; isDaemon = true; start() }
+
+        // Wait concurrently with output consumption so the timeout is effective.
         val finished = process.waitFor(45, TimeUnit.MINUTES)
         if (!finished) {
             process.destroyForcibly()
-            return BuildResult(false, null, log.append("\nBuild timed out after 45 minutes.").toString(), null)
+            reader.join(5_000)
+            val timedOutLog = synchronized(log) { log.toString() } + "\nBuild timed out after 45 minutes."
+            return BuildResult(false, null, timedOutLog, null)
         }
+        reader.join(10_000)
         val exit = process.exitValue()
         val apk = if (exit == 0 && outputDir.isDirectory) {
             outputDir.walkTopDown().firstOrNull {
                 it.isFile && it.extension.equals("apk", true)
             }
         } else null
-        return BuildResult(exit == 0 && apk != null, apk, log.toString(), exit)
+        return BuildResult(exit == 0 && apk != null, apk, synchronized(log) { log.toString() }, exit)
     }
 }
