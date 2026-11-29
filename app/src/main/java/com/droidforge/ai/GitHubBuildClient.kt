@@ -53,9 +53,10 @@ class GitHubBuildClient(private val context: Context, private val token: String)
         val artifact = artifacts.getJSONObject(0)
         require(!artifact.optBoolean("expired")) { "Build artifact has expired." }
         val download = URL(artifact.getString("archive_download_url"))
-        val bytes = authorizedDownload(download)
+        val artifactZip = File(context.cacheDir, "build-artifact.zip")
+        downloadArtifact(download, artifactZip)
         val apk = File(context.filesDir, "built-app.apk")
-        ZipInputStream(bytes.inputStream()).use { zip ->
+        ZipInputStream(artifactZip.inputStream().buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (entry.name.endsWith(".apk", ignoreCase = true)) {
@@ -64,6 +65,7 @@ class GitHubBuildClient(private val context: Context, private val token: String)
                 }
             }
         }
+        artifactZip.delete()
         require(apk.isFile && apk.length() > 0) { "Artifact ZIP did not contain an APK." }
         try {
             val metadata = jsonRequest("GET", "/contents/$archivePath?ref=$branch")
@@ -144,7 +146,7 @@ class GitHubBuildClient(private val context: Context, private val token: String)
     private fun jsonRequest(method: String, path: String): JSONObject =
         JSONObject(request(method, path, "{}"))
 
-    private fun authorizedDownload(url: URL): ByteArray {
+    private fun downloadArtifact(url: URL, destination: File) {
         val connection = url.openConnection() as HttpURLConnection
         connection.setRequestProperty("Authorization", "Bearer $token")
         connection.setRequestProperty("Accept", "application/vnd.github+json")
@@ -152,9 +154,9 @@ class GitHubBuildClient(private val context: Context, private val token: String)
         connection.readTimeout = 180_000
         val code = connection.responseCode
         require(code in 200..299) { "Artifact download failed: HTTP $code" }
-        val output = ByteArrayOutputStream()
-        connection.inputStream.use { it.copyTo(output) }
+        connection.inputStream.use { input ->
+            destination.outputStream().buffered().use { output -> input.copyTo(output) }
+        }
         connection.disconnect()
-        return output.toByteArray()
     }
 }
