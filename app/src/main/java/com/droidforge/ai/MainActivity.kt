@@ -142,6 +142,13 @@ class MainActivity : Activity() {
             return
         }
         try {
+            if (android.os.Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                val settings = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName"))
+                startActivity(settings)
+                status.text = "Allow DroidForgeAI to install unknown apps, then tap Install latest APK again."
+                return
+            }
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
