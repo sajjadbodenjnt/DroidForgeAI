@@ -230,7 +230,7 @@ class MainActivity : Activity() {
         status.text = "Preparing project ZIP in Downloads for local Termux build…"
         worker.execute {
             try {
-                val zipName = "${directory.name}.zip"
+                val zipName = directory.name + ".zip"
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, zipName)
                     put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
@@ -243,437 +243,25 @@ class MainActivity : Activity() {
                     directory.walkTopDown().filter { it.isFile }.forEach { file ->
                         val relative = directory.toPath().relativize(file.toPath()).toString()
                             .replace(File.separatorChar, '/')
-                        zip.putNextEntry(ZipEntry("${directory.name}/$relative"))
+                        zip.putNextEntry(ZipEntry(directory.name + "/" + relative))
                         file.inputStream().buffered().use { it.copyTo(zip) }
                         zip.closeEntry()
                     }
                 }
                 val projectName = directory.name
-                val shell = """
-                    set -e
-                    mkdir -p ~/DroidForgeBuild
-                    cd ~/DroidForgeBuild
-                    unzip -o ~/storage/downloads/$zipName
-                    cd $projectName
-                    export ANDROID_HOME=${'
-        if (projectDirectory == null) {
-            status.text = "Create or import a project first."
-            return
-        }
-        val name = "${projectDirectory!!.name}.zip"
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/zip"
-            putExtra(Intent.EXTRA_TITLE, name)
-        }
-        startActivityForResult(intent, pickExport)
-    }
-
-    private fun exportProject(uri: Uri) {
-        val directory = projectDirectory ?: return
-        status.text = "Creating project ZIP…"
-        worker.execute {
-            try {
-                var count = 0
-                val output = contentResolver.openOutputStream(uri) ?: error("Cannot write selected destination")
-                ZipOutputStream(output.buffered()).use { zip ->
-                    directory.walkTopDown().filter { it.isFile }.forEach { file ->
-                        val relative = directory.toPath().relativize(file.toPath()).toString()
-                            .replace(File.separatorChar, '/')
-                        zip.putNextEntry(ZipEntry("${directory.name}/$relative"))
-                        file.inputStream().buffered().use { it.copyTo(zip) }
-                        zip.closeEntry()
-                        count++
-                    }
-                }
-                runOnUiThread {
-                    status.text = "Exported $count files. Use the Termux commands shown above for offline Gradle build."
-                }
-            } catch (error: Exception) {
-                runOnUiThread { status.text = "Export failed: ${error.message}" }
-            }
-        }
-    }
-
-    private fun copyApk(uri: Uri) {
-        status.text = "Copying APK…"
-        worker.execute {
-            try {
-                val target = File(cacheDir, "built-app.apk")
-                contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "Cannot read selected APK" }
-                    FileOutputStream(target).use { output -> input.copyTo(output) }
-                }
-                require(target.length() > 0) { "Selected APK is empty" }
-                builtApk = target
-                runOnUiThread { status.text = "APK ready: ${target.length() / (1024 * 1024)} MiB. Tap Install selected APK." }
-            } catch (error: Exception) {
-                runOnUiThread { status.text = "APK import failed: ${error.message}" }
-            }
-        }
-    }
-
-    private fun installApk() {
-        val apk = builtApk
-        if (apk == null || !apk.isFile || apk.length() == 0L) {
-            status.text = "Select the APK produced by your offline Gradle build first."
-            return
-        }
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                status.text = "Allow install unknown apps, then tap Install selected APK again."
-                return
-            }
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
-            startActivity(Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            })
-            status.text = "Android installer opened. Confirm installation."
-        } catch (error: Exception) {
-            status.text = "Installer error: ${error.message}"
-        }
-    }
-
-    private fun button(value: String, action: () -> Unit) = Button(this).apply {
-        text = value
-        setOnClickListener { action() }
-        actionButtons.add(this)
-    }
-
-    private fun label(value: String, size: Float, color: Int) = TextView(this).apply {
-        text = value
-        textSize = size
-        setTextColor(color)
-        setPadding(0, dp(8), 0, dp(8))
-    }
-    private fun section(value: String) = label(value, 18f, 0xFF79B8FF.toInt())
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun matchWrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-
-    override fun onDestroy() {
-        qwen?.close()
-        worker.shutdown()
-        super.onDestroy()
-    }
-}
-}{ANDROID_HOME:-${'
-        if (projectDirectory == null) {
-            status.text = "Create or import a project first."
-            return
-        }
-        val name = "${projectDirectory!!.name}.zip"
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/zip"
-            putExtra(Intent.EXTRA_TITLE, name)
-        }
-        startActivityForResult(intent, pickExport)
-    }
-
-    private fun exportProject(uri: Uri) {
-        val directory = projectDirectory ?: return
-        status.text = "Creating project ZIP…"
-        worker.execute {
-            try {
-                var count = 0
-                val output = contentResolver.openOutputStream(uri) ?: error("Cannot write selected destination")
-                ZipOutputStream(output.buffered()).use { zip ->
-                    directory.walkTopDown().filter { it.isFile }.forEach { file ->
-                        val relative = directory.toPath().relativize(file.toPath()).toString()
-                            .replace(File.separatorChar, '/')
-                        zip.putNextEntry(ZipEntry("${directory.name}/$relative"))
-                        file.inputStream().buffered().use { it.copyTo(zip) }
-                        zip.closeEntry()
-                        count++
-                    }
-                }
-                runOnUiThread {
-                    status.text = "Exported $count files. Use the Termux commands shown above for offline Gradle build."
-                }
-            } catch (error: Exception) {
-                runOnUiThread { status.text = "Export failed: ${error.message}" }
-            }
-        }
-    }
-
-    private fun copyApk(uri: Uri) {
-        status.text = "Copying APK…"
-        worker.execute {
-            try {
-                val target = File(cacheDir, "built-app.apk")
-                contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "Cannot read selected APK" }
-                    FileOutputStream(target).use { output -> input.copyTo(output) }
-                }
-                require(target.length() > 0) { "Selected APK is empty" }
-                builtApk = target
-                runOnUiThread { status.text = "APK ready: ${target.length() / (1024 * 1024)} MiB. Tap Install selected APK." }
-            } catch (error: Exception) {
-                runOnUiThread { status.text = "APK import failed: ${error.message}" }
-            }
-        }
-    }
-
-    private fun installApk() {
-        val apk = builtApk
-        if (apk == null || !apk.isFile || apk.length() == 0L) {
-            status.text = "Select the APK produced by your offline Gradle build first."
-            return
-        }
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                status.text = "Allow install unknown apps, then tap Install selected APK again."
-                return
-            }
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
-            startActivity(Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            })
-            status.text = "Android installer opened. Confirm installation."
-        } catch (error: Exception) {
-            status.text = "Installer error: ${error.message}"
-        }
-    }
-
-    private fun button(value: String, action: () -> Unit) = Button(this).apply {
-        text = value
-        setOnClickListener { action() }
-        actionButtons.add(this)
-    }
-
-    private fun label(value: String, size: Float, color: Int) = TextView(this).apply {
-        text = value
-        textSize = size
-        setTextColor(color)
-        setPadding(0, dp(8), 0, dp(8))
-    }
-    private fun section(value: String) = label(value, 18f, 0xFF79B8FF.toInt())
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun matchWrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-
-    override fun onDestroy() {
-        qwen?.close()
-        worker.shutdown()
-        super.onDestroy()
-    }
-}
-}HOME/android-sdk}
-                    test -d "${'
-        if (projectDirectory == null) {
-            status.text = "Create or import a project first."
-            return
-        }
-        val name = "${projectDirectory!!.name}.zip"
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/zip"
-            putExtra(Intent.EXTRA_TITLE, name)
-        }
-        startActivityForResult(intent, pickExport)
-    }
-
-    private fun exportProject(uri: Uri) {
-        val directory = projectDirectory ?: return
-        status.text = "Creating project ZIP…"
-        worker.execute {
-            try {
-                var count = 0
-                val output = contentResolver.openOutputStream(uri) ?: error("Cannot write selected destination")
-                ZipOutputStream(output.buffered()).use { zip ->
-                    directory.walkTopDown().filter { it.isFile }.forEach { file ->
-                        val relative = directory.toPath().relativize(file.toPath()).toString()
-                            .replace(File.separatorChar, '/')
-                        zip.putNextEntry(ZipEntry("${directory.name}/$relative"))
-                        file.inputStream().buffered().use { it.copyTo(zip) }
-                        zip.closeEntry()
-                        count++
-                    }
-                }
-                runOnUiThread {
-                    status.text = "Exported $count files. Use the Termux commands shown above for offline Gradle build."
-                }
-            } catch (error: Exception) {
-                runOnUiThread { status.text = "Export failed: ${error.message}" }
-            }
-        }
-    }
-
-    private fun copyApk(uri: Uri) {
-        status.text = "Copying APK…"
-        worker.execute {
-            try {
-                val target = File(cacheDir, "built-app.apk")
-                contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "Cannot read selected APK" }
-                    FileOutputStream(target).use { output -> input.copyTo(output) }
-                }
-                require(target.length() > 0) { "Selected APK is empty" }
-                builtApk = target
-                runOnUiThread { status.text = "APK ready: ${target.length() / (1024 * 1024)} MiB. Tap Install selected APK." }
-            } catch (error: Exception) {
-                runOnUiThread { status.text = "APK import failed: ${error.message}" }
-            }
-        }
-    }
-
-    private fun installApk() {
-        val apk = builtApk
-        if (apk == null || !apk.isFile || apk.length() == 0L) {
-            status.text = "Select the APK produced by your offline Gradle build first."
-            return
-        }
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                status.text = "Allow install unknown apps, then tap Install selected APK again."
-                return
-            }
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
-            startActivity(Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            })
-            status.text = "Android installer opened. Confirm installation."
-        } catch (error: Exception) {
-            status.text = "Installer error: ${error.message}"
-        }
-    }
-
-    private fun button(value: String, action: () -> Unit) = Button(this).apply {
-        text = value
-        setOnClickListener { action() }
-        actionButtons.add(this)
-    }
-
-    private fun label(value: String, size: Float, color: Int) = TextView(this).apply {
-        text = value
-        textSize = size
-        setTextColor(color)
-        setPadding(0, dp(8), 0, dp(8))
-    }
-    private fun section(value: String) = label(value, 18f, 0xFF79B8FF.toInt())
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun matchWrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-
-    override fun onDestroy() {
-        qwen?.close()
-        worker.shutdown()
-        super.onDestroy()
-    }
-}
-}ANDROID_HOME/platforms" || { echo "ANDROID_HOME is wrong or Android SDK is missing"; exit 20; }
-                    printf 'sdk.dir=%s\\n' "${'
-        if (projectDirectory == null) {
-            status.text = "Create or import a project first."
-            return
-        }
-        val name = "${projectDirectory!!.name}.zip"
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/zip"
-            putExtra(Intent.EXTRA_TITLE, name)
-        }
-        startActivityForResult(intent, pickExport)
-    }
-
-    private fun exportProject(uri: Uri) {
-        val directory = projectDirectory ?: return
-        status.text = "Creating project ZIP…"
-        worker.execute {
-            try {
-                var count = 0
-                val output = contentResolver.openOutputStream(uri) ?: error("Cannot write selected destination")
-                ZipOutputStream(output.buffered()).use { zip ->
-                    directory.walkTopDown().filter { it.isFile }.forEach { file ->
-                        val relative = directory.toPath().relativize(file.toPath()).toString()
-                            .replace(File.separatorChar, '/')
-                        zip.putNextEntry(ZipEntry("${directory.name}/$relative"))
-                        file.inputStream().buffered().use { it.copyTo(zip) }
-                        zip.closeEntry()
-                        count++
-                    }
-                }
-                runOnUiThread {
-                    status.text = "Exported $count files. Use the Termux commands shown above for offline Gradle build."
-                }
-            } catch (error: Exception) {
-                runOnUiThread { status.text = "Export failed: ${error.message}" }
-            }
-        }
-    }
-
-    private fun copyApk(uri: Uri) {
-        status.text = "Copying APK…"
-        worker.execute {
-            try {
-                val target = File(cacheDir, "built-app.apk")
-                contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "Cannot read selected APK" }
-                    FileOutputStream(target).use { output -> input.copyTo(output) }
-                }
-                require(target.length() > 0) { "Selected APK is empty" }
-                builtApk = target
-                runOnUiThread { status.text = "APK ready: ${target.length() / (1024 * 1024)} MiB. Tap Install selected APK." }
-            } catch (error: Exception) {
-                runOnUiThread { status.text = "APK import failed: ${error.message}" }
-            }
-        }
-    }
-
-    private fun installApk() {
-        val apk = builtApk
-        if (apk == null || !apk.isFile || apk.length() == 0L) {
-            status.text = "Select the APK produced by your offline Gradle build first."
-            return
-        }
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                status.text = "Allow install unknown apps, then tap Install selected APK again."
-                return
-            }
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
-            startActivity(Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            })
-            status.text = "Android installer opened. Confirm installation."
-        } catch (error: Exception) {
-            status.text = "Installer error: ${error.message}"
-        }
-    }
-
-    private fun button(value: String, action: () -> Unit) = Button(this).apply {
-        text = value
-        setOnClickListener { action() }
-        actionButtons.add(this)
-    }
-
-    private fun label(value: String, size: Float, color: Int) = TextView(this).apply {
-        text = value
-        textSize = size
-        setTextColor(color)
-        setPadding(0, dp(8), 0, dp(8))
-    }
-    private fun section(value: String) = label(value, 18f, 0xFF79B8FF.toInt())
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun matchWrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-
-    override fun onDestroy() {
-        qwen?.close()
-        worker.shutdown()
-        super.onDestroy()
-    }
-}
-}ANDROID_HOME" > local.properties
-                    gradle --offline --no-daemon assembleDebug
-                    cp app/build/outputs/apk/debug/app-debug.apk ~/storage/downloads/$projectName-debug.apk
-                    echo "BUILD_SUCCESS: ~/storage/downloads/$projectName-debug.apk"
-                """.trimIndent()
+                val shell = listOf(
+                    "set -e",
+                    "mkdir -p ~/DroidForgeBuild",
+                    "cd ~/DroidForgeBuild",
+                    "unzip -o ~/storage/downloads/" + zipName,
+                    "cd " + projectName,
+                    "export ANDROID_HOME=\\$HOME/android-sdk",
+                    "test -d \\"\\$ANDROID_HOME/platforms\\" || { echo \\"Android SDK missing: set ANDROID_HOME in Termux\\"; exit 20; }",
+                    "printf 'sdk.dir=%s\\\\n' \\"\\$ANDROID_HOME\\" > local.properties",
+                    "gradle --offline --no-daemon assembleDebug",
+                    "cp app/build/outputs/apk/debug/app-debug.apk ~/storage/downloads/" + projectName + "-debug.apk",
+                    "echo BUILD_SUCCESS"
+                ).joinToString("\\n")
                 runOnUiThread {
                     try {
                         val intent = Intent("com.termux.RUN_COMMAND").apply {
@@ -684,13 +272,13 @@ class MainActivity : Activity() {
                             putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
                         }
                         startService(intent)
-                        status.text = "Termux build command sent. When it finishes, choose the APK from Downloads and tap Install. Termux must allow external app commands."
+                        status.text = "Local build sent to Termux. After it finishes, select " + projectName + "-debug.apk from Downloads and tap Install. Termux must allow external app commands."
                     } catch (error: Exception) {
-                        status.text = "Could not start Termux: ${error.message}. Install Termux, enable allow-external-apps, then retry."
+                        status.text = "Could not start Termux: " + error.message + ". Install Termux, enable allow-external-apps, then retry."
                     }
                 }
             } catch (error: Exception) {
-                runOnUiThread { status.text = "Offline build preparation failed: ${error.message}" }
+                runOnUiThread { status.text = "Offline build preparation failed: " + error.message }
             }
         }
     }
