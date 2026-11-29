@@ -16,7 +16,13 @@ import java.util.zip.ZipOutputStream
  */
 class OfflineWorkspace(private val context: Context) {
     val root: File = File(context.filesDir, "offline-workspace").apply { mkdirs() }
-    val project: File = File(root, "MyOfflineApp")
+    var project: File = File(root, "MyOfflineApp")
+        private set
+
+    fun useProject(directory: File) {
+        require(directory.isDirectory) { "Project directory does not exist" }
+        project = directory.canonicalFile
+    }
 
     fun createStarterProject(): File {
         project.mkdirs()
