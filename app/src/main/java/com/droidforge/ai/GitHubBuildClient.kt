@@ -3,7 +3,6 @@ package com.droidforge.ai
 import android.content.Context
 import android.util.Base64
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
