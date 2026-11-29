@@ -16,7 +16,7 @@ DroidForgeAI is an Android-based offline AI coding workspace. After the one-time
 
 Android apps run inside a sandbox and cannot automatically execute the separate Termux JDK/Gradle/Android SDK installation. This version uses Termux as the on-device local build host: export the project ZIP, then run Gradle locally in Termux. No GitHub Actions or cloud build is involved.
 
-Install Termux and set up its shared-storage access. Ensure a compatible JDK, Gradle, Android SDK platform/build-tools and required Gradle plugin/dependency caches are already installed. The first dependency download/cache population may require internet; subsequent builds can use Gradle's `--offline` mode.
+Install Termux (and the Termux:API companion only if your Termux distribution requires it) and set up shared-storage access. Enable external command requests in Termux by adding `allow-external-apps = true` to `~/.termux/termux.properties`, then run `termux-reload-settings`. Grant DroidForgeAI the `RUN_COMMAND` permission when Android prompts. Ensure a compatible JDK, Gradle 8.9 for the starter template, Android SDK platform/build-tools and required Gradle plugin/dependency caches are already installed. The first dependency download/cache population may require internet; subsequent builds can use Gradle's `--offline` mode. The app launches Termux's local command service to run the build and writes the APK back to Downloads. Select that APK in DroidForgeAI to install it.
 
 Example for a project exported as `MyOfflineApp.zip` into Downloads:
 
