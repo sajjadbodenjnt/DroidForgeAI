@@ -3,14 +3,13 @@ package com.droidforge.ai
 import android.content.Context
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 
 /**
  * On-device build-engine adapter.
  *
- * The runtime layout is deliberately explicit. The engine is considered ready
- * only when an Android-host-compatible JDK, Gradle distribution, SDK platform,
- * AAPT2 and offline dependency repository are present in app-private storage.
- * Merely bundling desktop Linux binaries does not satisfy these checks.
+ * This validates the expected runtime layout, but cannot prove that native
+ * Android ARM64 tools execute correctly until a real on-device build succeeds.
  */
 class EmbeddedBuildEngine(context: Context) {
     private val root = File(context.filesDir, "engine")
@@ -19,25 +18,35 @@ class EmbeddedBuildEngine(context: Context) {
     private val gradle = File(root, "gradle/bin/gradle")
     private val sdk = File(root, "sdk")
     private val androidJar = File(sdk, "platforms/android-35/android.jar")
-    private val aapt2 = File(sdk, "build-tools/35.0.0/aapt2")
+    private val buildTools = File(sdk, "build-tools/35.0.0")
+    private val aapt2 = File(buildTools, "aapt2")
+    private val d8 = File(buildTools, "d8")
+    private val zipalign = File(buildTools, "zipalign")
+    private val apksigner = File(buildTools, "apksigner")
     private val repository = File(root, "offline-maven")
 
     data class Status(val ready: Boolean, val missing: List<String>, val rootPath: String)
     data class BuildResult(val success: Boolean, val apk: File?, val log: String, val exitCode: Int?)
 
     fun inspect(): Status {
-        val required = listOf(
+        val requiredFiles = listOf(
             "Android-compatible Java runtime" to java,
             "Gradle launcher" to gradle,
-            "Android SDK platform android-35" to androidJar,
-            "Android Build Tools AAPT2" to aapt2,
-            "Offline Maven repository" to repository
+            "Android SDK platform android-35/android.jar" to androidJar,
+            "Build Tools AAPT2" to aapt2,
+            "Build Tools D8" to d8,
+            "Build Tools zipalign" to zipalign,
+            "Build Tools apksigner" to apksigner
         )
-        val missing = required.filterNot { it.second.exists() }.map { it.first }.toMutableList()
-        val executableMissing = listOf(java, gradle, aapt2)
-            .filter { it.exists() && !it.canExecute() }
-        if (executableMissing.isNotEmpty()) {
-            missing += "One or more required binaries are not executable in Android ARM64"
+        val missing = requiredFiles.filterNot { it.second.isFile }.map { it.first }.toMutableList()
+        if (!repository.isDirectory || repository.walkTopDown().none {
+                it.isFile && (it.extension == "pom" || it.extension == "jar" || it.extension == "aar")
+            }) {
+            missing += "Populated offline Maven repository (POM/JAR/AAR files)"
+        }
+        val binaries = listOf(java, gradle, aapt2, d8, zipalign, apksigner)
+        if (binaries.any { it.isFile && !it.canExecute() }) {
+            missing += "One or more Android ARM64 build binaries are not executable"
         }
         return Status(missing.isEmpty(), missing, root.absolutePath)
     }
@@ -51,10 +60,16 @@ class EmbeddedBuildEngine(context: Context) {
         }
         val settings = File(project, "settings.gradle")
         val settingsKts = File(project, "settings.gradle.kts")
-        require(settings.exists() || settingsKts.exists()) {
+        require(settings.isFile || settingsKts.isFile) {
             "This folder is not an Android Gradle project (settings.gradle[.kts] missing)."
         }
+
         val outputDir = File(project, "app/build/outputs/apk")
+        // Prevent an old APK from being reported as the result of a failed/new build.
+        if (outputDir.exists() && !outputDir.deleteRecursively()) {
+            error("Cannot clear previous APK output directory: ${outputDir.absolutePath}")
+        }
+        val buildStartedAt = System.currentTimeMillis()
         val command = listOf(
             "/system/bin/sh", gradle.absolutePath,
             "--offline", "--no-daemon", "--no-configuration-cache",
@@ -72,33 +87,44 @@ class EmbeddedBuildEngine(context: Context) {
                 environment()["ORG_GRADLE_PROJECT_offline"] = "true"
             }
             .start()
+
         val log = StringBuilder()
         val reader = Thread {
             process.inputStream.bufferedReader().useLines { lines ->
                 lines.forEach { line ->
                     synchronized(log) {
-                        if (log.length < 1_000_000) log.append(line).append('\n')
+                        if (log.length < 1_000_000) log.append(line).append('\\n')
                     }
                     onLog(line)
                 }
             }
         }.apply { name = "DroidForge-Gradle-Log"; isDaemon = true; start() }
 
-        // Wait concurrently with output consumption so the timeout is effective.
         val finished = process.waitFor(45, TimeUnit.MINUTES)
         if (!finished) {
             process.destroyForcibly()
             reader.join(5_000)
-            val timedOutLog = synchronized(log) { log.toString() } + "\nBuild timed out after 45 minutes."
+            val timedOutLog = synchronized(log) { log.toString() } + "\\nBuild timed out after 45 minutes."
             return BuildResult(false, null, timedOutLog, null)
         }
         reader.join(10_000)
         val exit = process.exitValue()
-        val apk = if (exit == 0 && outputDir.isDirectory) {
+        val candidate = if (exit == 0 && outputDir.isDirectory) {
             outputDir.walkTopDown().firstOrNull {
-                it.isFile && it.extension.equals("apk", true)
+                it.isFile && it.extension.equals("apk", true) &&
+                    it.length() > 0 && it.lastModified() >= buildStartedAt - 2_000
             }
         } else null
-        return BuildResult(exit == 0 && apk != null, apk, synchronized(log) { log.toString() }, exit)
+        val validApk = candidate?.let { apk ->
+            runCatching {
+                ZipFile(apk).use { zip ->
+                    zip.getEntry("AndroidManifest.xml") != null
+                }
+            }.getOrDefault(false)
+        } ?: false
+        val apk = candidate.takeIf { validApk }
+        val finalLog = synchronized(log) { log.toString() } +
+            if (exit == 0 && apk == null) "\\nGradle exited successfully, but no fresh, valid APK was found." else ""
+        return BuildResult(exit == 0 && apk != null, apk, finalLog, exit)
     }
 }
