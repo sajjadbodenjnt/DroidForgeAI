@@ -2,14 +2,12 @@ package com.droidforge.ai
 
 import android.app.Activity
 import android.content.Intent
-import android.content.ContentValues
-import android.os.Environment
-import android.provider.MediaStore
 import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -46,8 +44,20 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(22), dp(18), dp(28))
             setBackgroundColor(0xFF101827.toInt())
         }
-        root.addView(label("DroidForgeAI Offline", 28f, 0xFFFFFFFF.toInt()))
-        root.addView(label("On-device AI • Project workspace • Local APK workflow", 13f, 0xFFB8C4D8.toInt()))
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        brand.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_droidforge_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(64), dp(64)))
+        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brandText.addView(label("DroidForgeAI", 27f, 0xFFFFFFFF.toInt()))
+        brandText.addView(label("OFFLINE APP STUDIO", 11f, 0xFF66F0C8.toInt()))
+        brand.addView(brandText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(brand)
+        root.addView(label("On-device AI • Project workspace • APK tools", 13f, 0xFFB8C4D8.toInt()))
 
         root.addView(section("1. Project workspace"))
         root.addView(button("Create new Android project") { createProject() })
@@ -69,15 +79,14 @@ class MainActivity : Activity() {
         answerView = label("Choose a compatible Qwen GGUF model to enable offline code generation.", 13f, 0xFFE5EAF2.toInt())
         root.addView(answerView)
 
-        root.addView(section("3. Offline APK build"))
+        root.addView(section("3. Standalone APK build engine"))
         root.addView(label(
-            "No GitHub or cloud build is used. Export the project ZIP, then build it in Termux with your locally installed JDK, Gradle and Android SDK. This avoids pretending an Android app sandbox can execute Gradle by itself.",
-            13f, 0xFFB8C4D8.toInt()
+            "The self-contained Android build toolchain is not integrated yet. This version can manage projects and run local Qwen inference, but it cannot honestly claim to build APKs independently. The planned engine must bundle Android-compatible compiler tools, build libraries and cached dependencies inside app-private storage.",
+            13f, 0xFFFFD28A.toInt()
         ))
-        root.addView(button("Build APK offline in Termux") { buildOfflineWithTermux() })
-        root.addView(button("Export project ZIP for offline build") { chooseExport() })
+        root.addView(button("Export project ZIP") { chooseExport() })
         buildInstructions = label(
-            "After exporting: in Termux run:\ntermux-setup-storage\ncd ~/storage/downloads\nunzip -o MyOfflineApp.zip -d DroidForgeBuild\ncd DroidForgeBuild/MyOfflineApp\ngradle --offline assembleDebug\n\nAPK: app/build/outputs/apk/debug/app-debug.apk",
+            "Project export creates a portable ZIP. Standalone Build and Install will be enabled after the embedded build engine is implemented and verified.",
             12f, 0xFFB8C4D8.toInt()
         )
         root.addView(buildInstructions)
@@ -145,9 +154,6 @@ class MainActivity : Activity() {
         val directory = projectDirectory
         projectInfo.text = if (directory == null) "No project selected"
         else "Project: ${directory.name}\nFiles: ${workspace.projectFileCount()}\nLocation: app-private offline workspace"
-        if (directory != null && ::buildInstructions.isInitialized) {
-            buildInstructions.text = "After exporting the ZIP, run in Termux:\ntermux-setup-storage\ncd ~/storage/downloads\nmkdir -p ~/DroidForgeBuild && cd ~/DroidForgeBuild\nunzip -o ${directory.name}.zip\ncd ${directory.name}\ngradle --offline assembleDebug\n\nAPK: app/build/outputs/apk/debug/app-debug.apk"
-        }
     }
 
     private fun loadModel(uri: Uri) {
@@ -221,68 +227,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun buildOfflineWithTermux() {
-        val directory = projectDirectory
-        if (directory == null) {
-            status.text = "Create or import a project first."
-            return
-        }
-        status.text = "Preparing project ZIP in Downloads for local Termux build…"
-        worker.execute {
-            try {
-                val zipName = directory.name + ".zip"
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, zipName)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                }
-                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                    ?: error("Cannot create ZIP in Downloads")
-                val output = contentResolver.openOutputStream(uri) ?: error("Cannot write project ZIP")
-                ZipOutputStream(output.buffered()).use { zip ->
-                    directory.walkTopDown().filter { it.isFile }.forEach { file ->
-                        val relative = directory.toPath().relativize(file.toPath()).toString()
-                            .replace(File.separatorChar, '/')
-                        zip.putNextEntry(ZipEntry(directory.name + "/" + relative))
-                        file.inputStream().buffered().use { it.copyTo(zip) }
-                        zip.closeEntry()
-                    }
-                }
-                val projectName = directory.name
-                val shell = listOf(
-                    "set -e",
-                    "mkdir -p ~/DroidForgeBuild",
-                    "cd ~/DroidForgeBuild",
-                    "unzip -o ~/storage/downloads/" + zipName,
-                    "cd " + projectName,
-                    "export ANDROID_HOME=\$HOME/android-sdk",
-                    "test -d \"\$ANDROID_HOME/platforms\" || { echo \"Android SDK missing: set ANDROID_HOME in Termux\"; exit 20; }",
-                    "printf 'sdk.dir=%s\\n' \"\$ANDROID_HOME\" > local.properties",
-                    "gradle --offline --no-daemon assembleDebug",
-                    "cp app/build/outputs/apk/debug/app-debug.apk ~/storage/downloads/" + projectName + "-debug.apk",
-                    "echo BUILD_SUCCESS"
-                ).joinToString("\n")
-                runOnUiThread {
-                    try {
-                        val intent = Intent("com.termux.RUN_COMMAND").apply {
-                            setClassName("com.termux", "com.termux.app.RunCommandService")
-                            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
-                            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-lc", shell))
-                            putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
-                            putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
-                        }
-                        startService(intent)
-                        status.text = "Local build sent to Termux. After it finishes, select " + projectName + "-debug.apk from Downloads and tap Install. Termux must allow external app commands."
-                    } catch (error: Exception) {
-                        status.text = "Could not start Termux: " + error.message + ". Install Termux, enable allow-external-apps, then retry."
-                    }
-                }
-            } catch (error: Exception) {
-                runOnUiThread { status.text = "Offline build preparation failed: " + error.message }
-            }
-        }
-    }
-
     private fun chooseExport() {
         if (projectDirectory == null) {
             status.text = "Create or import a project first."
@@ -314,9 +258,7 @@ class MainActivity : Activity() {
                         count++
                     }
                 }
-                runOnUiThread {
-                    status.text = "Exported $count files. Use the Termux commands shown above for offline Gradle build."
-                }
+                runOnUiThread { status.text = "Exported $count project files to ZIP." }
             } catch (error: Exception) {
                 runOnUiThread { status.text = "Export failed: ${error.message}" }
             }
@@ -344,7 +286,7 @@ class MainActivity : Activity() {
     private fun installApk() {
         val apk = builtApk
         if (apk == null || !apk.isFile || apk.length() == 0L) {
-            status.text = "Select the APK produced by your offline Gradle build first."
+            status.text = "Select a valid APK first."
             return
         }
         try {
