@@ -74,6 +74,7 @@ jobs:
             PROJECT_DIR="$(find workspace -type f \( -name build.gradle -o -name build.gradle.kts \) -printf '%h\n' | head -n1)"
           fi
           test -n "$PROJECT_DIR"
+          rm -f "$PROJECT_DIR/local.properties"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           case "$BUILD_TASK" in
             assembleDebug|assembleRelease|bundleDebug|bundleRelease|test|testDebugUnitTest) ;;
