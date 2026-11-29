@@ -60,10 +60,10 @@ Java_com_droidforge_ai_OfflineQwenEngine_nativeGenerate(
 
     const std::string user_prompt = from_jstring(env, prompt_value);
     const std::string prompt =
-        "<|im_start|>system\\nYou are Qwen, a helpful offline Android software engineering assistant. "
-        "Give correct, concise answers and complete code when asked.\\n<|im_end|>\\n"
-        "<|im_start|>user\\n" + user_prompt + "<|im_end|>\\n"
-        "<|im_start|>assistant\\n";
+        "<|im_start|>system\nYou are Qwen, a helpful offline Android software engineering assistant. "
+        "Give correct, concise answers and complete code when asked.\n<|im_end|>\n"
+        "<|im_start|>user\n" + user_prompt + "<|im_end|>\n"
+        "<|im_start|>assistant\n";
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
     const int token_count = -llama_tokenize(vocab, prompt.c_str(), prompt.size(), nullptr, 0, true, true);
     if (token_count <= 0 || token_count > 3500) return env->NewStringUTF("Prompt is empty or exceeds the 3500-token limit.");
