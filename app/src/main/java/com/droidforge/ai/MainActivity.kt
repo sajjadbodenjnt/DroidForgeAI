@@ -141,6 +141,9 @@ class MainActivity : Activity() {
         val directory = projectDirectory
         projectInfo.text = if (directory == null) "No project selected"
         else "Project: ${directory.name}\nFiles: ${workspace.projectFileCount()}\nLocation: app-private offline workspace"
+        if (directory != null && ::buildInstructions.isInitialized) {
+            buildInstructions.text = "After exporting the ZIP, run in Termux:\ntermux-setup-storage\ncd ~/storage/downloads\nmkdir -p ~/DroidForgeBuild && cd ~/DroidForgeBuild\nunzip -o ${directory.name}.zip\ncd ${directory.name}\ngradle --offline assembleDebug\n\nAPK: app/build/outputs/apk/debug/app-debug.apk"
+        }
     }
 
     private fun loadModel(uri: Uri) {
