@@ -18,6 +18,10 @@ class GitHubBuildClient(private val context: Context, private val token: String)
         require(token.startsWith("github_pat_") || token.startsWith("ghp_")) {
             "Enter a GitHub fine-grained token with Contents: Read and write and Actions: Read and write permissions."
         }
+        val repositoryInfo = jsonRequest("GET", "")
+        require(repositoryInfo.optBoolean("private")) {
+            "Security block: make this GitHub repository Private before uploading a project ZIP. Public repositories expose uploaded source archives."
+        }
         val archive = File(context.cacheDir, "project-upload.zip")
         zipDirectory(projectDirectory, archive)
         require(archive.length() <= 80L * 1024L * 1024L) {
@@ -84,7 +88,9 @@ class GitHubBuildClient(private val context: Context, private val token: String)
             for (index in 0 until runs.length()) {
                 val item = runs.getJSONObject(index)
                 val created = item.optString("created_at")
-                if (created.isNotBlank() && created >= java.time.Instant.ofEpochMilli(startedAt - 60_000).toString()) {
+                if (created.isNotBlank() && runCatching {
+                    java.time.Instant.parse(created).toEpochMilli() >= startedAt - 60_000
+                }.getOrDefault(false)) {
                     candidate = item
                     break
                 }
