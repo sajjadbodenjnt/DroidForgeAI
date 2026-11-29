@@ -255,9 +255,9 @@ class MainActivity : Activity() {
                     "cd ~/DroidForgeBuild",
                     "unzip -o ~/storage/downloads/" + zipName,
                     "cd " + projectName,
-                    "export ANDROID_HOME=\\$HOME/android-sdk",
-                    "test -d \\"\\$ANDROID_HOME/platforms\\" || { echo \\"Android SDK missing: set ANDROID_HOME in Termux\\"; exit 20; }",
-                    "printf 'sdk.dir=%s\\\\n' \\"\\$ANDROID_HOME\\" > local.properties",
+                    "export ANDROID_HOME=\$HOME/android-sdk",
+                    "test -d \"\$ANDROID_HOME/platforms\" || { echo \"Android SDK missing: set ANDROID_HOME in Termux\"; exit 20; }",
+                    "printf 'sdk.dir=%s\\n' \"\$ANDROID_HOME\" > local.properties",
                     "gradle --offline --no-daemon assembleDebug",
                     "cp app/build/outputs/apk/debug/app-debug.apk ~/storage/downloads/" + projectName + "-debug.apk",
                     "echo BUILD_SUCCESS"
