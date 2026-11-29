@@ -64,9 +64,7 @@ object ProjectArchive {
             if (projectRoot == staging) {
                 check(staging.renameTo(normalized)) { "Could not finalize imported project" }
             } else {
-                check(projectRoot.copyRecursively(normalized, overwrite = true).isSuccess) {
-                    "Could not prepare project folder"
-                }
+                projectRoot.copyRecursively(normalized, overwrite = true)
                 staging.deleteRecursively()
             }
             target.deleteRecursively()
