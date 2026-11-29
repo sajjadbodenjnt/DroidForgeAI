@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private var projectDirectory: File? = null
     private var builtApk: File? = null
     private var qwen: OfflineQwenEngine? = null
+    private lateinit var buildEngine: EmbeddedBuildEngine
     private lateinit var workspace: OfflineWorkspace
     private lateinit var status: TextView
     private lateinit var projectInfo: TextView
@@ -38,6 +39,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         workspace = OfflineWorkspace(this)
+        buildEngine = EmbeddedBuildEngine(this)
         actionButtons = mutableListOf()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -80,24 +82,63 @@ class MainActivity : Activity() {
         answerView = label("Choose a compatible Qwen GGUF model to enable offline code generation.", 13f, 0xFFE5EAF2.toInt())
         root.addView(answerView)
 
-        root.addView(section("3. Standalone APK build engine"))
-        root.addView(label(
-            "The self-contained Android build toolchain is not integrated yet. This version can manage projects and run local Qwen inference, but it cannot honestly claim to build APKs independently. The planned engine must bundle Android-compatible compiler tools, build libraries and cached dependencies inside app-private storage.",
-            13f, 0xFFFFD28A.toInt()
-        ))
-        root.addView(button("Export project ZIP") { chooseExport() })
+        root.addView(section("3. Embedded offline APK build engine"))
+        root.addView(button("Check embedded engine") { checkBuildEngine() })
+        root.addView(button("Build APK offline") { buildProjectApk() })
         buildInstructions = label(
-            "Project export creates a portable ZIP. Standalone Build and Install will be enabled after the embedded build engine is implemented and verified.",
-            12f, 0xFFB8C4D8.toInt()
+            "Engine location: app-private storage/files/engine. Build is enabled only when an Android ARM64-compatible JDK, Gradle, SDK, AAPT2 and offline repository are present.",
+            12f, 0xFFFFD28A.toInt()
         )
         root.addView(buildInstructions)
-        root.addView(button("Select built APK to install") { openPicker("application/vnd.android.package-archive", pickApk) })
+        root.addView(button("Export project ZIP") { chooseExport() })
+        root.addView(button("Select APK to install") { openPicker("application/vnd.android.package-archive", pickApk) })
         root.addView(button("Install selected APK") { installApk() })
 
         root.addView(section("Status"))
         status = label("Ready. Create a project or import a ZIP.", 13f, 0xFF9FE3C1.toInt())
         root.addView(status)
         setContentView(ScrollView(this).apply { addView(root) })
+    }
+
+    private fun checkBuildEngine() {
+        val state = buildEngine.inspect()
+        buildInstructions.text = if (state.ready) {
+            "Embedded engine files detected at ${state.rootPath}. Android ARM64 execution still needs a successful build test."
+        } else {
+            "Engine is not ready. Missing: ${state.missing.joinToString()}. Required location: ${state.rootPath}"
+        }
+        status.text = if (state.ready) "Engine package checks passed." else "Embedded build engine is incomplete."
+    }
+
+    private fun buildProjectApk() {
+        val directory = projectDirectory
+        if (directory == null) {
+            status.text = "Create or import an Android project first."
+            return
+        }
+        status.text = "Checking embedded Android build engine…"
+        worker.execute {
+            try {
+                val result = buildEngine.build(directory) { line ->
+                    runOnUiThread { status.text = line.take(240) }
+                }
+                runOnUiThread {
+                    answerView.text = result.log.takeLast(12000)
+                    if (result.success && result.apk != null) {
+                        builtApk = result.apk
+                        status.text = "APK build succeeded: ${result.apk.absolutePath}"
+                        buildInstructions.text = "APK ready. Tap Install selected APK to open Android's installer."
+                    } else {
+                        status.text = "APK build failed (exit code: ${result.exitCode}). See build log."
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    status.text = "Local build unavailable: ${error.message}"
+                    buildInstructions.text = "Install a verified Android ARM64 build-engine package before retrying."
+                }
+            }
+        }
     }
 
     private fun createProject() {
