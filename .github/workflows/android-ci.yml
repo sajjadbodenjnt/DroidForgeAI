@@ -1,4 +1,4 @@
-name: Android CI
+name: Android CI and remote project builder
 
 on:
   push:
@@ -6,12 +6,27 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      archive_path:
+        description: Repository path of the uploaded Android project ZIP
+        required: true
+        type: string
+      build_task:
+        description: Gradle task to execute
+        required: true
+        default: assembleDebug
+        type: string
+
+permissions:
+  contents: read
+  actions: read
 
 jobs:
   debug-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
-      - name: Checkout
+      - name: Checkout DroidForgeAI
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -23,19 +38,74 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
+      - name: Build DroidForgeAI app
+        if: github.event_name != 'workflow_dispatch'
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload debug APK
+      - name: Prepare imported project
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ARCHIVE_PATH: ${{ inputs.archive_path }}
+          BUILD_TASK: ${{ inputs.build_task }}
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          archive = os.environ["ARCHIVE_PATH"]
+          if not archive.startswith("incoming/") or ".." in archive.split("/"):
+              raise SystemExit("Invalid archive path")
+          with zipfile.ZipFile(archive) as z:
+              root = os.path.realpath("workspace")
+              for item in z.infolist():
+                  dest = os.path.realpath(os.path.join(root, item.filename))
+                  if not (dest == root or dest.startswith(root + os.sep)):
+                      raise SystemExit("Unsafe ZIP path")
+              z.extractall(root)
+          PY
+          PROJECT_DIR="$(find workspace -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n1)"
+          if [ -z "$PROJECT_DIR" ]; then
+            PROJECT_DIR="$(find workspace -type f \( -name build.gradle -o -name build.gradle.kts \) -printf '%h\n' | head -n1)"
+          fi
+          test -n "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          case "$BUILD_TASK" in
+            assembleDebug|assembleRelease|bundleDebug|bundleRelease|test|testDebugUnitTest) ;;
+            *) echo "Unsupported Gradle task"; exit 2 ;;
+          esac
+          echo "BUILD_TASK=$BUILD_TASK" >> "$GITHUB_ENV"
+
+      - name: Build imported Android project
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew --no-daemon "$BUILD_TASK"
+          else
+            gradle --no-daemon "$BUILD_TASK"
+          fi
+
+      - name: Upload DroidForgeAI debug APK
+        if: github.event_name != 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: DroidForgeAI-debug
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload imported project APK
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: imported-project-apk
+          path: |
+            ${{ env.PROJECT_DIR }}/**/build/outputs/apk/**/*.apk
+            ${{ env.PROJECT_DIR }}/**/build/outputs/bundle/**/*.aab
+          if-no-files-found: error
