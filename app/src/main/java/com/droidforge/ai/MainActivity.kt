@@ -261,7 +261,7 @@ class MainActivity : Activity() {
                     "gradle --offline --no-daemon assembleDebug",
                     "cp app/build/outputs/apk/debug/app-debug.apk ~/storage/downloads/" + projectName + "-debug.apk",
                     "echo BUILD_SUCCESS"
-                ).joinToString("\\n")
+                ).joinToString("\n")
                 runOnUiThread {
                     try {
                         val intent = Intent("com.termux.RUN_COMMAND").apply {
