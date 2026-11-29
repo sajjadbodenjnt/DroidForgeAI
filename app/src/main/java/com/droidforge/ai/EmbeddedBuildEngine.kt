@@ -33,11 +33,11 @@ class EmbeddedBuildEngine(context: Context) {
             "Android Build Tools AAPT2" to aapt2,
             "Offline Maven repository" to repository
         )
-        val missing = required.filterNot { it.second.exists() }.map { it.first }
+        val missing = required.filterNot { it.second.exists() }.map { it.first }.toMutableList()
         val executableMissing = listOf(java, gradle, aapt2)
             .filter { it.exists() && !it.canExecute() }
         if (executableMissing.isNotEmpty()) {
-            missing + "Required engine binaries are not executable in Android"
+            missing += "One or more required binaries are not executable in Android ARM64"
         }
         return Status(missing.isEmpty(), missing, root.absolutePath)
     }
