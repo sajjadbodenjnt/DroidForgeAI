@@ -75,6 +75,7 @@ class MainActivity : Activity() {
         }
         root.addView(promptInput, matchWrap())
         root.addView(button("Generate code offline") { runQwen() })
+        root.addView(button("Test Qwen inference") { testQwenInference() })
         root.addView(button("Apply AI-generated files to project") { applyAiFiles() })
         answerView = label("Choose a compatible Qwen GGUF model to enable offline code generation.", 13f, 0xFFE5EAF2.toInt())
         root.addView(answerView)
@@ -207,6 +208,34 @@ class MainActivity : Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread { status.text = "Offline generation failed: ${error.message}" }
+            }
+        }
+    }
+
+
+    private fun testQwenInference() {
+        val engine = qwen
+        if (engine == null) {
+            status.text = "Load a local Qwen GGUF model before running the inference test."
+            return
+        }
+        status.text = "Running Qwen inference self-test on this phone…"
+        worker.execute {
+            try {
+                val started = System.currentTimeMillis()
+                val output = engine.generate(
+                    "Reply with exactly this text and nothing else: DROIDFORGE_QWEN_OK",
+                    64
+                ).trim()
+                require(output.isNotBlank()) { "The model returned an empty response." }
+                require(!output.startsWith("Load a GGUF model first")) { output }
+                val elapsed = System.currentTimeMillis() - started
+                runOnUiThread {
+                    answerView.text = "Qwen inference test output:\\n$output"
+                    status.text = "Inference test completed in ${elapsed} ms. Check the output above to confirm the expected marker."
+                }
+            } catch (error: Exception) {
+                runOnUiThread { status.text = "Qwen inference test failed: ${error.message}" }
             }
         }
     }
