@@ -45,3 +45,21 @@ The latest GitHub Actions run is being used to verify that the Android app itsel
 ## Safety
 
 Only import projects and execute build scripts that you trust. AI-generated code should be reviewed. Android's system installer will always request user confirmation for installing another APK on a normal, non-rooted device.
+
+## Embedded build-engine prototype
+
+The app now includes an **EmbeddedBuildEngine adapter** and UI actions to inspect the private engine directory and request an offline debug build. It expects an Android-host-compatible package under:
+
+`files/engine/`
+
+Required prototype layout:
+
+- `runtime/jdk/bin/java`
+- `gradle/bin/gradle`
+- `sdk/platforms/android-35/android.jar`
+- `sdk/build-tools/35.0.0/aapt2`
+- `offline-maven/`
+
+The adapter launches Gradle through Android's system shell with `--offline`, a private Gradle user home, and a limited worker count. It deliberately refuses to build if required engine components are missing.
+
+**This is an integration foundation, not a completed standalone toolchain.** The repository does not yet contain verified Android ARM64-compatible JDK/Gradle/SDK binaries or the full offline plugin/dependency repository. The NDK/CMake toolchain is also not yet ported to run on-device. A successful CI build only checks that the DroidForgeAI host application compiles; physical-device offline build and install tests remain mandatory.
