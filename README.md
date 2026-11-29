@@ -1,43 +1,55 @@
-# DroidForgeAI
+# DroidForgeAI Offline
 
-Android app-building workspace: import a project ZIP, run a real Gradle build on GitHub Actions, retrieve the APK, and open Android's package installer. An offline Qwen2.5-Coder GGUF runtime is integrated through llama.cpp for ARM64.
+DroidForgeAI is an Android-based offline AI coding workspace. After the one-time setup and model/toolchain installation, AI inference and project editing run locally on the phone. The app does not need a GitHub token or a cloud build service.
 
-## Current implementation
+## What is implemented
 
-- ZIP extraction into app-private storage with path traversal checks, file-count and expanded-size limits, and Gradle project-root detection.
-- Remote Gradle build client: uploads a ZIP to a **private** GitHub repository, dispatches the Actions workflow, polls the run, downloads the APK artifact, and removes the temporary source ZIP.
-- GitHub Actions workflow executes the imported project's Gradle task on an Ubuntu runner and uploads the resulting APK.
-- APK installation hand-off through Android FileProvider and the system package installer.
-- llama.cpp CMake/JNI integration for CPU inference on arm64-v8a. The user selects a local GGUF model file; no model weights are bundled in the APK.
+- Create a starter Android Gradle project in app-private storage.
+- Import an existing Android Gradle project ZIP with path-traversal checks.
+- Select a local Qwen GGUF model and run inference through llama.cpp JNI (ARM64 CPU).
+- Ask the model to generate complete files using `// FILE: relative/path` headers and apply those files into the selected project.
+- Export the project as a ZIP through Android's document picker.
+- Import a locally built APK and hand it to Android's package installer.
+- No INTERNET permission is requested by the app.
 
-## Required setup
+## Important distinction: offline build
 
-1. Change this repository to **Private** before uploading any personal or confidential Android project ZIP. The app refuses remote builds while the repository is public because the source ZIP would be publicly visible.
-2. Create a GitHub fine-grained personal access token for this repository with:
-   - Contents: Read and write
-   - Actions: Read and write
-3. In the app, enter the token when starting a build. It is not saved to preferences and is cleared from the input after the build attempt.
-4. Import a complete Android Gradle project ZIP, then tap Build APK. Build dependencies must be accessible to GitHub-hosted runners.
+Android apps run inside a sandbox and cannot automatically execute the separate Termux JDK/Gradle/Android SDK installation. This version uses Termux as the on-device local build host: export the project ZIP, then run Gradle locally in Termux. No GitHub Actions or cloud build is involved.
 
-## Offline Qwen model
+Install Termux and set up its shared-storage access. Ensure a compatible JDK, Gradle, Android SDK platform/build-tools and required Gradle plugin/dependency caches are already installed. The first dependency download/cache population may require internet; subsequent builds can use Gradle's `--offline` mode.
 
-The app expects a compatible Qwen2.5 GGUF file selected from device storage. Recommended coding model: [Qwen2.5-Coder-3B-Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF), Q4_K_M quantization (about 2.1 GB on the official repository). Download the model file separately and select it in the app. Keep several GB of free storage; runtime memory use depends on quantization, context size, and Android device memory.
+Example for a project exported as `MyOfflineApp.zip` into Downloads:
 
-The model is not included in the APK. Initial llama.cpp native compilation requires network access to fetch the llama.cpp source during CMake configuration. The CMake dependency currently tracks llama.cpp `master`; pin a reviewed commit before making a production release.
+```sh
+termux-setup-storage
+pkg install unzip
+mkdir -p ~/DroidForgeBuild
+cd ~/DroidForgeBuild
+unzip -o ~/storage/downloads/MyOfflineApp.zip
+cd MyOfflineApp
+export ANDROID_HOME=$HOME/android-sdk
+export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+gradle --offline assembleDebug
+```
 
-## Build / verification status
+Set `ANDROID_HOME` to the actual SDK path on the phone. The generated APK is normally at `app/build/outputs/apk/debug/app-debug.apk`. Import that APK in DroidForgeAI and tap Install. Android will show its normal confirmation screen.
 
-The implementation has been committed, but an end-to-end Android build, native llama.cpp compilation, real GGUF inference, remote workflow run, and physical-device APK installation have **not yet been verified**. Do not treat code being present in GitHub as proof those tests passed.
+For a project imported from a ZIP, the top-level folder name may be `active`; enter the folder that contains `settings.gradle(.kts)` before running Gradle.
 
-## Important limitations
+## Offline AI model
 
-- The remote build runs imported Gradle scripts from the supplied ZIP. Only import source code you trust; Gradle build scripts can execute arbitrary code in the ephemeral CI runner.
-- GitHub Contents API upload is limited here to 80 MiB compressed ZIP size.
-- The current remote runner installs Android SDK 35, build-tools 35.0.0, NDK 26.1.10909125 and CMake 3.22.1. Projects requiring other SDK/NDK/toolchain versions may need workflow adjustments.
-- The current app requests `assembleDebug`; release signing and arbitrary custom build variants are not configured.
-- The Qwen JNI implementation is CPU-only and intended for arm64-v8a. Performance and memory suitability must be measured on the target phone.
-- Android may require the user to allow this app to install unknown apps. The app opens the relevant system settings and never silently installs an APK.
+Choose a compatible Qwen2.5-Coder GGUF model from device storage. A 3B Q4 model can require multiple gigabytes of storage and memory. The model is not bundled in the APK. Download/copy it to the phone once before going offline.
 
-## CI
+The llama.cpp native library is compiled as part of the Android app build. CMake currently fetches llama.cpp source when configuring the native build, so a clean first compile requires the source to be available locally or network access during the developer build. For reproducible offline builds, vendor llama.cpp at a reviewed commit and pre-populate all Gradle/CMake caches.
 
-Pushes and pull requests run the DroidForgeAI Android debug build. A manual workflow dispatch with `archive_path` and `build_task` runs the imported project build and uploads its APK as an Actions artifact.
+## Build and verification status
+
+The source changes are committed, but this project has **not** yet passed a verified Android build, native llama.cpp compile, on-device Qwen inference test, or physical APK installation. The offline build hand-off to Termux is implemented as ZIP export plus local build instructions; a direct in-app Gradle execution engine is not implemented because the Android sandbox cannot access Termux's private JDK/SDK environment directly.
+
+## Security and limitations
+
+- Only import project ZIPs and run Gradle scripts that you trust.
+- AI-generated code should be reviewed before building.
+- APK installation always requires Android's system installer and user confirmation.
+- Current native inference target is ARM64 and CPU-only.
+- The model and Android SDK/Gradle toolchain are user-provided; they are not embedded in the app.
