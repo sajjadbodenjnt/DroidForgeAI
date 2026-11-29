@@ -110,7 +110,7 @@ class OfflineWorkspace(private val context: Context) {
         }
         val written = mutableListOf<String>()
         for (index in matches.indices) {
-            val relative = matches[index].groupValues[1].trim().replace('\', '/')
+            val relative = matches[index].groupValues[1].trim().replace('\\', '/')
             require(relative.isNotBlank() && !relative.startsWith("/") &&
                 relative.split('/').none { it == ".." }) { "Unsafe generated path: $relative" }
             val start = matches[index].range.last + 1
@@ -128,7 +128,7 @@ class OfflineWorkspace(private val context: Context) {
     }
 
     fun write(relativePath: String, content: String) {
-        val normalized = relativePath.replace('\', '/')
+        val normalized = relativePath.replace('\\', '/')
         require(normalized.isNotBlank() && !normalized.startsWith("/") &&
             normalized.split('/').none { it == ".." }) { "Invalid project path" }
         val destination = File(project, normalized)
