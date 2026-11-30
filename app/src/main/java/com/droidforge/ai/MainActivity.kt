@@ -202,9 +202,13 @@ class MainActivity : Activity() {
         status.text = "Copying GGUF model into private app storage…"
         worker.execute {
             try {
+                // Native JNI state is process-global, not per OfflineQwenEngine instance.
+                // Release the previous model BEFORE loading the replacement, otherwise
+                // closing the old wrapper would also unload the newly loaded model.
+                qwen?.close()
+                qwen = null
                 val engine = OfflineQwenEngine(this)
                 val message = engine.load(uri)
-                qwen?.close()
                 qwen = engine
                 runOnUiThread {
                     answerView.text = message
