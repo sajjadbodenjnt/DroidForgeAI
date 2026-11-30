@@ -59,7 +59,7 @@ class EnginePackageInstaller(private val context: Context) {
                     val entry = zip.nextEntry ?: break
                     entries++
                     require(entries <= MAX_ENTRIES) { "Package contains too many entries" }
-                    val name = entry.name.replace('\\\\', '/')
+                    val name = entry.name.replace('\\', '/')
                     val normalized = name.removeSuffix("/")
                     require(normalized.isNotBlank() && !normalized.startsWith("/") &&
                         !normalized.split('/').any { it == ".." || it.isBlank() }) {
