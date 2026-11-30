@@ -1,0 +1,41 @@
+name: Clean rebuild Android CI
+on:
+  push:
+    branches: ["clean-rebuild"]
+  pull_request:
+    branches: ["clean-rebuild"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses >/dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle --no-daemon --stacktrace assembleDebug
+      - name: Verify APK and checksum
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          sha256sum "$APK" | tee app-debug.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DroidForgeAI-clean-debug
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app-debug.sha256
