@@ -1,7 +1,7 @@
 name: Clean rebuild Android CI
 on:
   push:
-    branches: ["clean-rebuild"]
+    branches: ["clean-rebuild", "offline-engine-foundation"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
