@@ -1,6 +1,9 @@
 package com.droidforge.ai
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
@@ -10,136 +13,317 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import java.io.File
 
 class MainActivity : Activity() {
-    private lateinit var projectRoot: File
+    private lateinit var projects: ProjectRepository
     private lateinit var editor: EditText
     private lateinit var status: TextView
-    private lateinit var fileLabel: TextView
-    private var currentFile = "MainActivity.kt"
+    private lateinit var currentFileLabel: TextView
+    private lateinit var projectLabel: TextView
+    private var currentFile: File? = null
+    private var lastBuiltApk: File? = null
+    private val buildEngine by lazy { EmbeddedBuildEngine(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        projectRoot = File(filesDir, "projects/FirstProject").apply { mkdirs() }
-        showEditor()
-        openFile(currentFile)
+        projects = ProjectRepository(this)
+        if (projects.activeProject == null) projects.createProject("MyFirstApp")
+        render()
+        openFile(projects.defaultEntryFile())
     }
 
-    private fun showEditor() {
+    private fun render() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 18, 18, 18)
-            setBackgroundColor(0xFF10151F.toInt())
+            setBackgroundColor(0xFF0D1420.toInt())
         }
         page.addView(TextView(this).apply {
             text = "DroidForgeAI"
-            textSize = 25f
-            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 27f
+            setTextColor(0xFFF2F6FC.toInt())
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         page.addView(TextView(this).apply {
-            text = "Android project workspace • Local editor"
-            textSize = 12f
-            setTextColor(0xFF9BAAC0.toInt())
+            text = "OFFLINE ANDROID STUDIO • PROJECT WORKSPACE"
+            textSize = 10f
+            setTextColor(0xFF72DDB7.toInt())
+            setPadding(0, 4, 0, 14)
         })
-        fileLabel = TextView(this).apply {
-            text = currentFile
-            textSize = 14f
-            setTextColor(0xFF65D6AD.toInt())
-            setPadding(0, 18, 0, 8)
+        projectLabel = TextView(this).apply {
+            text = "Project: ${projects.activeProject?.name ?: "None"}"
+            textSize = 15f
+            setTextColor(0xFFE6EDF7.toInt())
         }
-        page.addView(fileLabel)
+        page.addView(projectLabel)
+        val projectActions = row()
+        projectActions.addView(action("New project") { createProjectDialog() }, weight())
+        projectActions.addView(action("Projects") { chooseProject() }, weight())
+        projectActions.addView(action("Import ZIP") { pickZip() }, weight())
+        projectActions.addView(action("Export ZIP") { exportZip() }, weight())
+        page.addView(projectActions)
+
+        page.addView(TextView(this).apply {
+            text = "SOURCE EDITOR"
+            textSize = 11f
+            setTextColor(0xFF72DDB7.toInt())
+            setPadding(0, 18, 0, 6)
+        })
+        currentFileLabel = TextView(this).apply {
+            text = "No file selected"
+            textSize = 13f
+            setTextColor(0xFFC6D3E3.toInt())
+            setPadding(0, 0, 0, 8)
+        }
+        page.addView(currentFileLabel)
         editor = EditText(this).apply {
             gravity = Gravity.TOP or Gravity.START
             textSize = 13f
             typeface = android.graphics.Typeface.MONOSPACE
             setTextColor(0xFFE6EDF7.toInt())
             setHintTextColor(0xFF7D899B.toInt())
-            hint = "Write or paste source code here…"
+            hint = "Choose a file or create one, then write code…"
             setPadding(12, 12, 12, 12)
-            setBackgroundColor(0xFF1A2230.toInt())
-            minLines = 16
+            setBackgroundColor(0xFF182334.toInt())
+            minLines = 15
         }
         page.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(action("New file") { newFile() }, weight())
-        row1.addView(action("Open file") { openFileDialog() }, weight())
-        row1.addView(action("Save") { saveFile() }, weight())
-        page.addView(row1)
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(action("Projects") { showProjects() }, weight())
-        row2.addView(action("Import ZIP") { toast("ZIP import is not implemented in this build.") }, weight())
-        row2.addView(action("Export ZIP") { toast("ZIP export is not implemented in this build.") }, weight())
-        page.addView(row2)
-        page.addView(action("BUILD APK") {
-            saveFile()
-            status.text = "Build unavailable: no verified Android ARM64 JDK/Gradle/SDK runtime is installed."
-            toast("No APK was created. Build backend is not configured.")
-        }.apply {
+        val editActions = row()
+        editActions.addView(action("Files") { showFiles() }, weight())
+        editActions.addView(action("New file") { createFileDialog() }, weight())
+        editActions.addView(action("Save") { saveCurrentFile() }, weight())
+        page.addView(editActions)
+
+        page.addView(TextView(this).apply {
+            text = "BUILD & INSTALL"
+            textSize = 11f
+            setTextColor(0xFF72DDB7.toInt())
+            setPadding(0, 18, 0, 6)
+        })
+        page.addView(action("CHECK OFFLINE BUILD ENGINE") { inspectBuildEngine() })
+        page.addView(action("BUILD DEBUG APK") { buildDebugApk() }.apply {
+            textSize = 15f
             setBackgroundColor(0xFF176B55.toInt())
-            textSize = 16f
+        })
+        val installRow = row()
+        installRow.addView(action("Install built APK") { installApk(lastBuiltApk) }, weight())
+        installRow.addView(action("Select APK to install") { pickApk() }, weight())
+        page.addView(installRow)
+
+        page.addView(TextView(this).apply {
+            text = "OFFLINE AI CODER"
+            textSize = 11f
+            setTextColor(0xFF72DDB7.toInt())
+            setPadding(0, 18, 0, 6)
+        })
+        page.addView(TextView(this).apply {
+            text = "Qwen2.5-3B GGUF / llama.cpp ARM64 integration is not yet device-verified. The model is not bundled and AI generation is disabled until the native engine passes an on-device test."
+            textSize = 12f
+            setTextColor(0xFFFFD18A.toInt())
         })
         status = TextView(this).apply {
-            text = "Ready • Saved files stay in app-private storage"
+            text = "Ready • Project files are stored locally on this device"
             textSize = 11f
             setTextColor(0xFF9BAAC0.toInt())
-            setPadding(0, 8, 0, 4)
+            setPadding(0, 16, 0, 6)
         }
         page.addView(status)
         setContentView(ScrollView(this).apply { addView(page) })
     }
 
+    private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     private fun weight() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
     private fun action(label: String, run: () -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
-        textSize = 12f
+        textSize = 11f
         setOnClickListener { run() }
     }
+    private fun updateStatus(message: String) { status.text = message }
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
-    private fun newFile() {
-        val name = EditText(this).apply { hint = "Example.kt" }
-        android.app.AlertDialog.Builder(this).setTitle("Create source file").setView(name)
+    private fun createProjectDialog() {
+        val input = EditText(this).apply { hint = "Project name (e.g. WeatherApp)" }
+        AlertDialog.Builder(this).setTitle("Create Android project").setView(input)
             .setPositiveButton("Create") { _, _ ->
-                val safe = name.text.toString().trim()
-                if (!safe.matches(Regex("[A-Za-z0-9_.-]{1,80}"))) toast("Invalid file name.")
-                else { currentFile = safe; openFile(safe); saveFile() }
+                runCatching { projects.createProject(input.text.toString()) }
+                    .onSuccess { projectLabel.text = "Project: ${it.name}"; openFile(projects.defaultEntryFile()); updateStatus("Created project ${it.name}") }
+                    .onFailure { toast(it.message ?: "Could not create project") }
             }.setNegativeButton("Cancel", null).show()
     }
 
-    private fun openFileDialog() {
-        val files = projectRoot.listFiles()?.filter { it.isFile }?.map { it.name }?.toTypedArray().orEmpty()
-        if (files.isEmpty()) return toast("No files in this project yet.")
-        android.app.AlertDialog.Builder(this).setTitle("Open file")
-            .setItems(files) { _, which -> openFile(files[which]) }.show()
+    private fun chooseProject() {
+        val list = projects.listProjects()
+        if (list.isEmpty()) return toast("No projects found")
+        AlertDialog.Builder(this).setTitle("Open project")
+            .setItems(list.map { it.name }.toTypedArray()) { _, index ->
+                projects.openProject(list[index])
+                projectLabel.text = "Project: ${list[index].name}"
+                openFile(projects.defaultEntryFile())
+            }.show()
     }
 
-    private fun openFile(name: String) {
-        currentFile = name
-        val file = File(projectRoot, name)
-        fileLabel.text = name
-        editor.setText(if (file.isFile) file.readText() else starterCode(name))
+    private fun showFiles() {
+        val files = projects.listFiles()
+        if (files.isEmpty()) return toast("Project is empty")
+        AlertDialog.Builder(this).setTitle("Project files")
+            .setItems(files.map { projects.relativePath(it) }.toTypedArray()) { _, index -> openFile(files[index]) }
+            .show()
     }
 
-    private fun saveFile() {
-        val target = File(projectRoot, currentFile)
-        target.parentFile?.mkdirs()
-        target.writeText(editor.text.toString())
-        status.text = "Saved " + target.name + " • " + target.length() + " bytes"
+    private fun createFileDialog() {
+        val input = EditText(this).apply { hint = "src/main/Example.kt" }
+        AlertDialog.Builder(this).setTitle("Create file (relative path)").setView(input)
+            .setPositiveButton("Create") { _, _ ->
+                runCatching {
+                    val file = projects.createFile(input.text.toString())
+                    openFile(file)
+                    saveCurrentFile()
+                }.onFailure { toast(it.message ?: "Invalid path") }
+            }.setNegativeButton("Cancel", null).show()
     }
 
-    private fun showProjects() {
-        val root = File(filesDir, "projects").apply { mkdirs() }
-        val projects = root.listFiles()?.filter { it.isDirectory }?.map { it.name }?.toTypedArray().orEmpty()
-        android.app.AlertDialog.Builder(this).setTitle("Projects").setItems(projects) { _, which ->
-            saveFile()
-            projectRoot = File(root, projects[which])
-            openFile("MainActivity.kt")
-        }.setPositiveButton("Close", null).show()
+    private fun openFile(file: File) {
+        currentFile = file
+        currentFileLabel.text = projects.relativePath(file)
+        editor.setText(if (file.isFile) file.readText() else "")
+        updateStatus("Opened ${projects.relativePath(file)}")
     }
 
-    private fun starterCode(name: String) = if (name.endsWith(".kt")) {
-        "package com.example.app\n\nclass MainActivity {\n    // Start writing your Android app here\n}\n"
-    } else ""
-    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private fun saveCurrentFile() {
+        val file = currentFile ?: return toast("Select a file first")
+        runCatching {
+            projects.writeFile(file, editor.text.toString())
+            updateStatus("Saved ${projects.relativePath(file)} • ${file.length()} bytes")
+        }.onFailure { toast(it.message ?: "Save failed") }
+    }
+
+    private fun pickZip() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        }
+        startActivityForResult(intent, REQUEST_IMPORT_ZIP)
+    }
+
+    private fun exportZip() {
+        saveCurrentFile()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, "${projects.activeProject?.name ?: "DroidForgeProject"}.zip")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_ZIP)
+    }
+
+    private fun pickApk() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/vnd.android.package-archive"
+        }
+        startActivityForResult(intent, REQUEST_PICK_APK)
+    }
+
+    @Deprecated("Use Activity Result APIs in a future UI refactor")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        when (requestCode) {
+            REQUEST_IMPORT_ZIP -> runCatching {
+                val imported = ProjectArchive.import(this, uri)
+                val target = projects.adoptImportedProject(imported.directory)
+                projectLabel.text = "Project: ${target.name}"
+                openFile(projects.defaultEntryFile())
+                updateStatus("Imported ${imported.fileCount} files (${imported.bytesWritten / 1024} KiB)")
+            }.onFailure { toast("ZIP import failed: ${it.message}") }
+            REQUEST_EXPORT_ZIP -> runCatching {
+                val count = projects.exportZip(uri)
+                updateStatus("Exported $count project files")
+                toast("Project ZIP exported")
+            }.onFailure { toast("ZIP export failed: ${it.message}") }
+            REQUEST_PICK_APK -> runCatching {
+                val destination = File(cacheDir, "selected-install.apk")
+                contentResolver.openInputStream(uri).use { input ->
+                    requireNotNull(input) { "Cannot read selected APK" }
+                    destination.outputStream().use { output -> input.copyTo(output) }
+                }
+                require(destination.length() > 0) { "Selected APK is empty" }
+                installApk(destination)
+            }.onFailure { toast("Could not open APK: ${it.message}") }
+        }
+    }
+
+    private fun inspectBuildEngine() {
+        val result = buildEngine.inspect()
+        if (result.ready) {
+            updateStatus("Build engine files found. A device smoke test is still required.")
+            toast("Runtime files found. Build will be attempted only after executable checks.")
+        } else {
+            val detail = result.missing.joinToString("\n• ", prefix = "Missing components:\n• ")
+            updateStatus("Offline build engine is not ready • ${result.missing.size} components missing")
+            AlertDialog.Builder(this).setTitle("Offline Build Engine not installed")
+                .setMessage(detail + "\n\nNo APK can be built locally until a verified Android ARM64 JDK, Gradle, SDK and offline dependency repository are installed.")
+                .setPositiveButton("OK", null).show()
+        }
+    }
+
+    private fun buildDebugApk() {
+        saveCurrentFile()
+        val project = projects.activeProject ?: return toast("Create or open a project first")
+        val readiness = buildEngine.inspect()
+        if (!readiness.ready) {
+            inspectBuildEngine()
+            return
+        }
+        updateStatus("Building locally… do not close DroidForgeAI")
+        Thread {
+            val result = runCatching { buildEngine.build(project) }
+            runOnUiThread {
+                result.onSuccess { build ->
+                    if (build.success && build.apk != null) {
+                        lastBuiltApk = build.apk
+                        updateStatus("BUILD SUCCESS • ${build.apk.name} • ${build.apk.length()} bytes")
+                        AlertDialog.Builder(this).setTitle("APK build successful")
+                            .setMessage("APK: ${build.apk.absolutePath}\nSize: ${build.apk.length()} bytes")
+                            .setPositiveButton("Install") { _, _ -> installApk(build.apk) }
+                            .setNegativeButton("Close", null).show()
+                    } else {
+                        updateStatus("BUILD FAILED • exit code ${build.exitCode}")
+                        showLog(build.log)
+                    }
+                }.onFailure {
+                    updateStatus("BUILD FAILED • ${it.message}")
+                    toast(it.message ?: "Build failed")
+                }
+            }
+        }.start()
+    }
+
+    private fun showLog(log: String) {
+        val view = TextView(this).apply { text = log.takeLast(12000); textSize = 11f; setTextIsSelectable(true); setPadding(16, 12, 16, 12) }
+        AlertDialog.Builder(this).setTitle("Build output").setView(ScrollView(this).apply { addView(view) })
+            .setPositiveButton("Close", null).show()
+    }
+
+    private fun installApk(apk: File?) {
+        if (apk == null || !apk.isFile || apk.length() == 0L) return toast("No valid APK selected")
+        runCatching {
+            val uri: Uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+        }.onFailure { toast("Cannot launch Android installer: ${it.message}") }
+    }
+
+    companion object {
+        private const val REQUEST_IMPORT_ZIP = 201
+        private const val REQUEST_EXPORT_ZIP = 202
+        private const val REQUEST_PICK_APK = 203
+    }
 }
