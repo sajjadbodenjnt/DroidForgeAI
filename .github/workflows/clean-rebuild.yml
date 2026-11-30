@@ -3,7 +3,7 @@ on:
   push:
     branches: ["clean-rebuild"]
   pull_request:
-    branches: ["clean-rebuild"]
+    branches: ["main"]
   workflow_dispatch:
 permissions:
   contents: read
