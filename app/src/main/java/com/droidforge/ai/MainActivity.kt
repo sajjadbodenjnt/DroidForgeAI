@@ -102,6 +102,7 @@ class MainActivity : Activity() {
             setTextColor(0xFF72DDB7.toInt())
             setPadding(0, 18, 0, 6)
         })
+        page.addView(action("INSTALL OFFLINE ENGINE ZIP") { pickEnginePackage() })
         page.addView(action("CHECK OFFLINE BUILD ENGINE") { inspectBuildEngine() })
         page.addView(action("BUILD DEBUG APK") { buildDebugApk() }.apply {
             textSize = 15f
@@ -219,6 +220,15 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_EXPORT_ZIP)
     }
 
+    private fun pickEnginePackage() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        }
+        startActivityForResult(intent, REQUEST_ENGINE_PACKAGE)
+    }
+
     private fun pickApk() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -245,6 +255,26 @@ class MainActivity : Activity() {
                 updateStatus("Exported $count project files")
                 toast("Project ZIP exported")
             }.onFailure { toast("ZIP export failed: ${it.message}") }
+            REQUEST_ENGINE_PACKAGE -> {
+                updateStatus("Installing and verifying offline engine package…")
+                Thread {
+                    val result = runCatching {
+                        contentResolver.openInputStream(uri).use { input ->
+                            requireNotNull(input) { "Cannot read engine package" }
+                            EnginePackageInstaller(this).install(input)
+                        }
+                    }
+                    runOnUiThread {
+                        result.onSuccess {
+                            updateStatus(if (it.installed) "Offline engine package verified • ${it.files} files" else "Engine install failed • ${it.message}")
+                            toast(it.message)
+                        }.onFailure {
+                            updateStatus("Engine install failed • ${it.message}")
+                            toast(it.message ?: "Engine install failed")
+                        }
+                    }
+                }.start()
+            }
             REQUEST_PICK_APK -> runCatching {
                 val destination = File(cacheDir, "selected-install.apk")
                 contentResolver.openInputStream(uri).use { input ->
@@ -325,5 +355,6 @@ class MainActivity : Activity() {
         private const val REQUEST_IMPORT_ZIP = 201
         private const val REQUEST_EXPORT_ZIP = 202
         private const val REQUEST_PICK_APK = 203
+        private const val REQUEST_ENGINE_PACKAGE = 204
     }
 }
