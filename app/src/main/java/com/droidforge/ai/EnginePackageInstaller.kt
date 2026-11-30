@@ -60,14 +60,15 @@ class EnginePackageInstaller(private val context: Context) {
                     entries++
                     require(entries <= MAX_ENTRIES) { "Package contains too many entries" }
                     val name = entry.name.replace('\\\\', '/')
-                    require(name.isNotBlank() && !name.startsWith("/") &&
-                        !name.split('/').any { it == ".." || it.isBlank() }) {
+                    val normalized = name.removeSuffix("/")
+                    require(normalized.isNotBlank() && !normalized.startsWith("/") &&
+                        !normalized.split('/').any { it == ".." || it.isBlank() }) {
                         "Unsafe ZIP path: $name"
                     }
-                    require(name == MANIFEST || name.startsWith("engine/")) {
+                    require(normalized == MANIFEST || normalized.startsWith("engine/")) {
                         "Unexpected package entry: $name"
                     }
-                    val target = File(staging, name).canonicalFile
+                    val target = File(staging, normalized).canonicalFile
                     require(target.path.startsWith(staging.canonicalPath + File.separator)) {
                         "ZIP path escapes staging directory"
                     }
