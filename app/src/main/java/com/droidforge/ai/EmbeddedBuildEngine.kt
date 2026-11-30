@@ -93,7 +93,7 @@ class EmbeddedBuildEngine(context: Context) {
             process.inputStream.bufferedReader().useLines { lines ->
                 lines.forEach { line ->
                     synchronized(log) {
-                        if (log.length < 1_000_000) log.append(line).append('\\n')
+                        if (log.length < 1_000_000) log.append(line).append('\n')
                     }
                     onLog(line)
                 }
