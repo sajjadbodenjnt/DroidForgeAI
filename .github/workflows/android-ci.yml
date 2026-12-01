@@ -1,8 +1,12 @@
 name: Android CI and remote project builder
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
-    branches: [ main, complete-offline-builder ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
