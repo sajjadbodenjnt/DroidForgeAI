@@ -1,7 +1,10 @@
 name: Clean rebuild Android CI
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
-    branches: ["clean-rebuild", "complete-offline-builder"]
+    branches: ["clean-rebuild"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
