@@ -103,7 +103,22 @@ class MainActivity : Activity() {
             setTextColor(0xFF72DDB7.toInt())
             setPadding(0, 18, 0, 6)
         })
-        page.addView(action("LOAD QWEN GGUF MODEL") { pickModel() })
+        page.addView(action("DOWNLOAD & LOAD QWEN 2.5-CODER 3B (Q4_K_M)") {
+            updateStatus("Starting resumable Qwen model download…")
+            Thread {
+                val result = runCatching {
+                    qwen.downloadAndLoad { downloaded, total ->
+                        val percent = if (total > 0) (downloaded * 100 / total).toInt() else 0
+                        runOnUiThread { updateStatus("Downloading Qwen model: $percent% • ${downloaded / (1024 * 1024)} MiB") }
+                    }
+                }
+                runOnUiThread {
+                    result.onSuccess { updateStatus(it); toast(it) }
+                        .onFailure { updateStatus("Qwen download/load failed"); toast(it.message ?: "Model download failed") }
+                }
+            }.start()
+        })
+        page.addView(action("LOAD EXISTING GGUF MODEL") { pickModel() })
         page.addView(action("ASK OFFLINE AI") { askOfflineAi() }.apply {
             setBackgroundColor(0xFF4B3B82.toInt())
         })
@@ -296,7 +311,22 @@ class MainActivity : Activity() {
         val prompt = EditText(this).apply { hint = "Describe the app or code change…"; minLines = 3 }
         AlertDialog.Builder(this).setTitle("Ask offline Qwen").setView(prompt)
             .setPositiveButton("Generate") { _, _ ->
-                val request = prompt.text.toString().trim()
+                val userRequest = prompt.text.toString().trim()
+                val request = if (userRequest.isBlank()) "" else """
+                    You are DroidForgeAI, an autonomous Android application code generator.
+                    User request: $userRequest
+
+                    Generate a complete, buildable Android project update for the current project.
+                    Return every changed or new file in this exact format, with no markdown fences:
+                    // FILE: relative/path/from/project/root
+                    complete file contents
+
+                    Include required Gradle configuration, AndroidManifest.xml, Kotlin source,
+                    resources and permissions. Use package com.example.offlineapp unless the user
+                    explicitly requests another package. Do not omit imports or use placeholders.
+                    If the task is too large, generate the smallest complete working version first.
+                    Do not claim a build was run. Output only FILE blocks.
+                """.trimIndent()
                 if (request.isNotBlank()) {
                     updateStatus("Offline AI is generating…")
                     Thread {
