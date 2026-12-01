@@ -60,6 +60,19 @@ class OfflineQwenEngine(private val context: Context) {
     }
 
     @Synchronized
+    fun downloadAndLoad(onProgress: (Long, Long) -> Unit = { _, _ -> }): String {
+        check(nativeAvailable) { "The ARM64 llama.cpp runtime is missing from this APK." }
+        val downloaded = QwenModelDownloader(context).download(onProgress)
+        if (modelLoaded) runCatching { nativeRelease() }
+        modelLoaded = nativeLoadModel(
+            downloaded.absolutePath, 2048,
+            Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+        )
+        check(modelLoaded) { "The downloaded GGUF could not be loaded. Check available RAM." }
+        return "Qwen2.5-Coder-3B Q4_K_M loaded (${downloaded.length() / (1024 * 1024)} MiB)."
+    }
+
+    @Synchronized
     fun generate(prompt: String, maxTokens: Int = 384): String {
         require(modelLoaded) { "Load a compatible Qwen GGUF model first." }
         require(prompt.isNotBlank()) { "Prompt cannot be empty." }
