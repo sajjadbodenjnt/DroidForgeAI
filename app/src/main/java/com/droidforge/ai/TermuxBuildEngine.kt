@@ -74,7 +74,300 @@ class TermuxBuildEngine(private val context: Context) {
             export ANDROID_HOME="${'$'}SDK" ANDROID_SDK_ROOT="${'$'}SDK"
             cd "${'$'}ROOT" || fail "Cannot enter project directory"
             rm -rf app/build/outputs/apk/debug
-            if [ -f ./gradlew ]; then chmod +x ./gradlew; ./gradlew --offline --no-daemon --max-workers=2 assembleDebug; else gradle --offline --no-daemon --max-workers=2 assembleDebug; fi || fail "Gradle build failed. Dependencies may not be cached for offline mode."
+            if [ -f ./gradlew ]; then
+              chmod +x ./gradlew
+              ./gradlew --offline --no-daemon --max-workers=2 assembleDebug
+            else
+              GRADLE_HOME="${'
+            APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
+            [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
+            cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
+            echo "SUCCESS:$base/$apkName" > "$base/$resultName"
+            echo "BUILD SUCCESS: $base/$apkName"
+        """.trimIndent()
+        context.contentResolver.openOutputStream(scriptUri, "wt").use { out ->
+            requireNotNull(out) { "Cannot write Termux build script." }
+            out.write(script.toByteArray())
+        }
+
+        onStatus("Exported project. Launching Termux build worker…")
+        val intent = Intent("com.termux.RUN_COMMAND").apply {
+            setClassName("com.termux", "com.termux.app.RunCommandService")
+            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$base/$scriptName"))
+            putExtra("com.termux.RUN_COMMAND_WORKDIR", base)
+            putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+        }
+        context.startForegroundService(intent)
+        onStatus("Build command sent to Termux. Check Downloads/DroidForgeAI/build.log and build-result.txt. APK output: Downloads/DroidForgeAI/$apkName")
+    }
+
+    private fun createDownload(name: String, mime: String): Uri {\n        check(android.os.Build.VERSION.SDK_INT >= 29) { "Termux bridge requires Android 10 or newer for shared Downloads access." }
+        context.contentResolver.delete(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+            arrayOf(name)
+        )
+        val values = android.content.ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/DroidForgeAI")
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Cannot create Downloads/$name")
+    }
+}
+}HOME/.droidforge/gradle-8.9"
+              if [ ! -x "${'
+            APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
+            [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
+            cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
+            echo "SUCCESS:$base/$apkName" > "$base/$resultName"
+            echo "BUILD SUCCESS: $base/$apkName"
+        """.trimIndent()
+        context.contentResolver.openOutputStream(scriptUri, "wt").use { out ->
+            requireNotNull(out) { "Cannot write Termux build script." }
+            out.write(script.toByteArray())
+        }
+
+        onStatus("Exported project. Launching Termux build worker…")
+        val intent = Intent("com.termux.RUN_COMMAND").apply {
+            setClassName("com.termux", "com.termux.app.RunCommandService")
+            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$base/$scriptName"))
+            putExtra("com.termux.RUN_COMMAND_WORKDIR", base)
+            putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+        }
+        context.startForegroundService(intent)
+        onStatus("Build command sent to Termux. Check Downloads/DroidForgeAI/build.log and build-result.txt. APK output: Downloads/DroidForgeAI/$apkName")
+    }
+
+    private fun createDownload(name: String, mime: String): Uri {\n        check(android.os.Build.VERSION.SDK_INT >= 29) { "Termux bridge requires Android 10 or newer for shared Downloads access." }
+        context.contentResolver.delete(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+            arrayOf(name)
+        )
+        val values = android.content.ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/DroidForgeAI")
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Cannot create Downloads/$name")
+    }
+}
+}GRADLE_HOME/bin/gradle" ]; then
+                command -v curl >/dev/null 2>&1 || fail "Install curl first: pkg install curl"
+                command -v unzip >/dev/null 2>&1 || fail "Install unzip first: pkg install unzip"
+                mkdir -p "${'
+            APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
+            [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
+            cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
+            echo "SUCCESS:$base/$apkName" > "$base/$resultName"
+            echo "BUILD SUCCESS: $base/$apkName"
+        """.trimIndent()
+        context.contentResolver.openOutputStream(scriptUri, "wt").use { out ->
+            requireNotNull(out) { "Cannot write Termux build script." }
+            out.write(script.toByteArray())
+        }
+
+        onStatus("Exported project. Launching Termux build worker…")
+        val intent = Intent("com.termux.RUN_COMMAND").apply {
+            setClassName("com.termux", "com.termux.app.RunCommandService")
+            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$base/$scriptName"))
+            putExtra("com.termux.RUN_COMMAND_WORKDIR", base)
+            putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+        }
+        context.startForegroundService(intent)
+        onStatus("Build command sent to Termux. Check Downloads/DroidForgeAI/build.log and build-result.txt. APK output: Downloads/DroidForgeAI/$apkName")
+    }
+
+    private fun createDownload(name: String, mime: String): Uri {\n        check(android.os.Build.VERSION.SDK_INT >= 29) { "Termux bridge requires Android 10 or newer for shared Downloads access." }
+        context.contentResolver.delete(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+            arrayOf(name)
+        )
+        val values = android.content.ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/DroidForgeAI")
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Cannot create Downloads/$name")
+    }
+}
+}HOME/.droidforge"
+                curl -fL --retry 3 "https://services.gradle.org/distributions/gradle-8.9-bin.zip" -o "${'
+            APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
+            [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
+            cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
+            echo "SUCCESS:$base/$apkName" > "$base/$resultName"
+            echo "BUILD SUCCESS: $base/$apkName"
+        """.trimIndent()
+        context.contentResolver.openOutputStream(scriptUri, "wt").use { out ->
+            requireNotNull(out) { "Cannot write Termux build script." }
+            out.write(script.toByteArray())
+        }
+
+        onStatus("Exported project. Launching Termux build worker…")
+        val intent = Intent("com.termux.RUN_COMMAND").apply {
+            setClassName("com.termux", "com.termux.app.RunCommandService")
+            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$base/$scriptName"))
+            putExtra("com.termux.RUN_COMMAND_WORKDIR", base)
+            putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+        }
+        context.startForegroundService(intent)
+        onStatus("Build command sent to Termux. Check Downloads/DroidForgeAI/build.log and build-result.txt. APK output: Downloads/DroidForgeAI/$apkName")
+    }
+
+    private fun createDownload(name: String, mime: String): Uri {\n        check(android.os.Build.VERSION.SDK_INT >= 29) { "Termux bridge requires Android 10 or newer for shared Downloads access." }
+        context.contentResolver.delete(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+            arrayOf(name)
+        )
+        val values = android.content.ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/DroidForgeAI")
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Cannot create Downloads/$name")
+    }
+}
+}HOME/.droidforge/gradle-8.9-bin.zip" || fail "Could not download the pinned Gradle 8.9 runtime"
+                unzip -q "${'
+            APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
+            [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
+            cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
+            echo "SUCCESS:$base/$apkName" > "$base/$resultName"
+            echo "BUILD SUCCESS: $base/$apkName"
+        """.trimIndent()
+        context.contentResolver.openOutputStream(scriptUri, "wt").use { out ->
+            requireNotNull(out) { "Cannot write Termux build script." }
+            out.write(script.toByteArray())
+        }
+
+        onStatus("Exported project. Launching Termux build worker…")
+        val intent = Intent("com.termux.RUN_COMMAND").apply {
+            setClassName("com.termux", "com.termux.app.RunCommandService")
+            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$base/$scriptName"))
+            putExtra("com.termux.RUN_COMMAND_WORKDIR", base)
+            putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+        }
+        context.startForegroundService(intent)
+        onStatus("Build command sent to Termux. Check Downloads/DroidForgeAI/build.log and build-result.txt. APK output: Downloads/DroidForgeAI/$apkName")
+    }
+
+    private fun createDownload(name: String, mime: String): Uri {\n        check(android.os.Build.VERSION.SDK_INT >= 29) { "Termux bridge requires Android 10 or newer for shared Downloads access." }
+        context.contentResolver.delete(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+            arrayOf(name)
+        )
+        val values = android.content.ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/DroidForgeAI")
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Cannot create Downloads/$name")
+    }
+}
+}HOME/.droidforge/gradle-8.9-bin.zip" -d "${'
+            APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
+            [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
+            cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
+            echo "SUCCESS:$base/$apkName" > "$base/$resultName"
+            echo "BUILD SUCCESS: $base/$apkName"
+        """.trimIndent()
+        context.contentResolver.openOutputStream(scriptUri, "wt").use { out ->
+            requireNotNull(out) { "Cannot write Termux build script." }
+            out.write(script.toByteArray())
+        }
+
+        onStatus("Exported project. Launching Termux build worker…")
+        val intent = Intent("com.termux.RUN_COMMAND").apply {
+            setClassName("com.termux", "com.termux.app.RunCommandService")
+            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$base/$scriptName"))
+            putExtra("com.termux.RUN_COMMAND_WORKDIR", base)
+            putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+        }
+        context.startForegroundService(intent)
+        onStatus("Build command sent to Termux. Check Downloads/DroidForgeAI/build.log and build-result.txt. APK output: Downloads/DroidForgeAI/$apkName")
+    }
+
+    private fun createDownload(name: String, mime: String): Uri {\n        check(android.os.Build.VERSION.SDK_INT >= 29) { "Termux bridge requires Android 10 or newer for shared Downloads access." }
+        context.contentResolver.delete(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+            arrayOf(name)
+        )
+        val values = android.content.ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/DroidForgeAI")
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Cannot create Downloads/$name")
+    }
+}
+}HOME/.droidforge" || fail "Gradle 8.9 archive extraction failed"
+              fi
+              "${'
+            APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
+            [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
+            cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
+            echo "SUCCESS:$base/$apkName" > "$base/$resultName"
+            echo "BUILD SUCCESS: $base/$apkName"
+        """.trimIndent()
+        context.contentResolver.openOutputStream(scriptUri, "wt").use { out ->
+            requireNotNull(out) { "Cannot write Termux build script." }
+            out.write(script.toByteArray())
+        }
+
+        onStatus("Exported project. Launching Termux build worker…")
+        val intent = Intent("com.termux.RUN_COMMAND").apply {
+            setClassName("com.termux", "com.termux.app.RunCommandService")
+            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$base/$scriptName"))
+            putExtra("com.termux.RUN_COMMAND_WORKDIR", base)
+            putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+        }
+        context.startForegroundService(intent)
+        onStatus("Build command sent to Termux. Check Downloads/DroidForgeAI/build.log and build-result.txt. APK output: Downloads/DroidForgeAI/$apkName")
+    }
+
+    private fun createDownload(name: String, mime: String): Uri {\n        check(android.os.Build.VERSION.SDK_INT >= 29) { "Termux bridge requires Android 10 or newer for shared Downloads access." }
+        context.contentResolver.delete(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+            arrayOf(name)
+        )
+        val values = android.content.ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/DroidForgeAI")
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Cannot create Downloads/$name")
+    }
+}
+}GRADLE_HOME/bin/gradle" --offline --no-daemon --max-workers=2 assembleDebug
+            fi || fail "Gradle build failed. Missing cached plugins/dependencies must be downloaded once before offline builds."
             APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
             [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
             cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
