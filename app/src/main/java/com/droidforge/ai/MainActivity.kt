@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private var currentFile: File? = null
     private var lastBuiltApk: File? = null
     private val buildEngine by lazy { EmbeddedBuildEngine(this) }
+    private val qwen by lazy { OfflineQwenEngine(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,6 +96,22 @@ class MainActivity : Activity() {
         editActions.addView(action("New file") { createFileDialog() }, weight())
         editActions.addView(action("Save") { saveCurrentFile() }, weight())
         page.addView(editActions)
+
+        page.addView(TextView(this).apply {
+            text = "OFFLINE AI CODER"
+            textSize = 11f
+            setTextColor(0xFF72DDB7.toInt())
+            setPadding(0, 18, 0, 6)
+        })
+        page.addView(action("LOAD QWEN GGUF MODEL") { pickModel() })
+        page.addView(action("ASK OFFLINE AI") { askOfflineAi() }.apply {
+            setBackgroundColor(0xFF4B3B82.toInt())
+        })
+        page.addView(TextView(this).apply {
+            text = qwen.status()
+            textSize = 11f
+            setTextColor(0xFFFFD18A.toInt())
+        })
 
         page.addView(TextView(this).apply {
             text = "BUILD & INSTALL"
@@ -245,6 +262,16 @@ class MainActivity : Activity() {
                 updateStatus("Exported $count project files")
                 toast("Project ZIP exported")
             }.onFailure { toast("ZIP export failed: ${it.message}") }
+            REQUEST_PICK_MODEL -> {
+                updateStatus("Copying and loading GGUF model…")
+                Thread {
+                    val result = runCatching { qwen.load(uri) }
+                    runOnUiThread {
+                        result.onSuccess { updateStatus(it); toast(it) }
+                            .onFailure { updateStatus("Offline AI not ready"); toast(it.message ?: "Model load failed") }
+                    }
+                }.start()
+            }
             REQUEST_PICK_APK -> runCatching {
                 val destination = File(cacheDir, "selected-install.apk")
                 contentResolver.openInputStream(uri).use { input ->
@@ -255,6 +282,37 @@ class MainActivity : Activity() {
                 installApk(destination)
             }.onFailure { toast("Could not open APK: ${it.message}") }
         }
+    }
+
+    private fun pickModel() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+        }
+        startActivityForResult(intent, REQUEST_PICK_MODEL)
+    }
+
+    private fun askOfflineAi() {
+        val prompt = EditText(this).apply { hint = "Describe the app or code change…"; minLines = 3 }
+        AlertDialog.Builder(this).setTitle("Ask offline Qwen").setView(prompt)
+            .setPositiveButton("Generate") { _, _ ->
+                val request = prompt.text.toString().trim()
+                if (request.isNotBlank()) {
+                    updateStatus("Offline AI is generating…")
+                    Thread {
+                        val result = runCatching { qwen.generate(request) }
+                        runOnUiThread {
+                            result.onSuccess { answer ->
+                                val output = TextView(this).apply { text = answer; textSize = 13f; setTextIsSelectable(true); setPadding(16, 12, 16, 12) }
+                                AlertDialog.Builder(this).setTitle("Offline Qwen response")
+                                    .setView(ScrollView(this).apply { addView(output) })
+                                    .setPositiveButton("Close", null).show()
+                                updateStatus("Review generated code before applying it.")
+                            }.onFailure { updateStatus("Offline AI unavailable"); toast(it.message ?: "Inference failed") }
+                        }
+                    }.start()
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun inspectBuildEngine() {
@@ -321,7 +379,13 @@ class MainActivity : Activity() {
         }.onFailure { toast("Cannot launch Android installer: ${it.message}") }
     }
 
+    override fun onDestroy() {
+        if (::projects.isInitialized) runCatching { qwen.close() }
+        super.onDestroy()
+    }
+
     companion object {
+        private const val REQUEST_PICK_MODEL = 204
         private const val REQUEST_IMPORT_ZIP = 201
         private const val REQUEST_EXPORT_ZIP = 202
         private const val REQUEST_PICK_APK = 203
