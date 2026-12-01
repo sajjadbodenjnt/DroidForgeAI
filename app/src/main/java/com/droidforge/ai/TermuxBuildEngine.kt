@@ -98,7 +98,7 @@ class TermuxBuildEngine(private val context: Context) {
         onStatus("Build command sent to Termux. Check Downloads/DroidForgeAI/build.log and build-result.txt. APK output: Downloads/DroidForgeAI/$apkName")
     }
 
-    private fun createDownload(name: String, mime: String): Uri {
+    private fun createDownload(name: String, mime: String): Uri {\n        check(android.os.Build.VERSION.SDK_INT >= 29) { "Termux bridge requires Android 10 or newer for shared Downloads access." }
         context.contentResolver.delete(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
             "${MediaStore.MediaColumns.DISPLAY_NAME}=?",
