@@ -435,7 +435,7 @@ class MainActivity : Activity() {
             val detail = result.missing.joinToString("\n• ", prefix = "Missing components:\n• ")
             updateStatus("Offline build engine is not ready • ${result.missing.size} components missing")
             AlertDialog.Builder(this).setTitle("Offline Build Engine not installed")
-                .setMessage(detail + "\n\nNo APK can be built locally until a verified Android ARM64 JDK, Gradle, SDK and offline dependency repository are installed.")
+                .setMessage(detail + "\n\nThe standalone embedded engine is not bundled yet. Use BUILD DEBUG APK for the Termux-backed local build, or use the GitHub remote build option.")
                 .setPositiveButton("OK", null).show()
         }
     }
