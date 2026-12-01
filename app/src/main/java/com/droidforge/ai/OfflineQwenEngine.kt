@@ -48,7 +48,7 @@ class OfflineQwenEngine(private val context: Context) {
             check(temp.renameTo(modelFile)) { "Could not finalize model file." }
             if (modelLoaded) runCatching { nativeRelease() }
             modelLoaded = nativeLoadModel(
-                modelFile.absolutePath, 2048,
+                modelFile.absolutePath, 4096,
                 Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
             )
             check(modelLoaded) { "llama.cpp could not load this GGUF. Check format and available RAM." }
@@ -65,7 +65,7 @@ class OfflineQwenEngine(private val context: Context) {
         val downloaded = QwenModelDownloader(context).download(onProgress)
         if (modelLoaded) runCatching { nativeRelease() }
         modelLoaded = nativeLoadModel(
-            downloaded.absolutePath, 2048,
+            downloaded.absolutePath, 4096,
             Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
         )
         check(modelLoaded) { "The downloaded GGUF could not be loaded. Check available RAM." }
@@ -73,7 +73,7 @@ class OfflineQwenEngine(private val context: Context) {
     }
 
     @Synchronized
-    fun generate(prompt: String, maxTokens: Int = 384): String {
+    fun generate(prompt: String, maxTokens: Int = 1024): String {
         require(modelLoaded) { "Load a compatible Qwen GGUF model first." }
         require(prompt.isNotBlank()) { "Prompt cannot be empty." }
         return nativeGenerate(prompt, maxTokens.coerceIn(32, 1024))
