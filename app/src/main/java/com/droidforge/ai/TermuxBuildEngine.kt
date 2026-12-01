@@ -88,7 +88,7 @@ class TermuxBuildEngine(private val context: Context) {
 
         onStatus("Exported project. Launching Termux build worker…")
         val intent = Intent("com.termux.RUN_COMMAND").apply {
-            setClassName("com.termux", "com.termux.app.RunCommandService")
+            setPackage("com.termux")
             putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
             putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$base/$scriptName"))
             putExtra("com.termux.RUN_COMMAND_WORKDIR", base)
