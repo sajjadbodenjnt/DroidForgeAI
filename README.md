@@ -12,6 +12,8 @@ DroidForgeAI is an Android app-development workspace. Source editing, offline AI
 - ZIP export using Android's Storage Access Framework.
 - APK selection and launch of Android's system installer through FileProvider.
 - Offline build-engine readiness diagnostics.
+- One-tap resumable Qwen2.5-Coder-3B-Instruct Q4_K_M model download from the official Hugging Face repository, with GGUF header/size validation and partial-download resume.
+- Offline AI response can be reviewed and applied as multiple project files using `// FILE:` blocks and path-traversal checks.
 - Build adapter that invokes Gradle with offline mode only if configured runtime files exist; it rejects stale or invalid APK outputs.
 - CI workflow builds the DroidForgeAI host application and uploads a debug APK artifact.
 
@@ -19,7 +21,7 @@ DroidForgeAI is an Android app-development workspace. Source editing, offline AI
 
 **This is not yet a complete standalone offline APK builder.** The app does not ship a verified Android ARM64 JDK, Gradle runtime, Android SDK/build-tools, or the complete offline Maven dependency closure. The local APK build action therefore reports missing prerequisites instead of pretending to compile projects.
 
-**Offline Qwen inference is not yet enabled.** A GGUF model and native llama.cpp library must be integrated and tested together on a physical ARM64 Android device. The current native source is not wired into the baseline APK build, and no Qwen inference result has been verified. The model is not bundled or downloaded at first launch.
+**Offline Qwen inference still requires physical-device verification.** The APK now packages the ARM64 llama.cpp JNI libraries and provides a resumable one-tap Q4_K_M model download, but model download, RAM use, model load and a real inference response have not yet been verified on a physical ARM64 Android device.
 
 ## Why a 1–2 GB bundle is not enough by itself
 
@@ -27,8 +29,8 @@ Desktop Linux JDK/SDK binaries cannot be assumed to execute inside an Android ap
 
 ## Intended architecture
 
-1. **Workspace** — local project tree, editor, templates, ZIP import/export.
-2. **Offline AI** — optional Qwen2.5-3B GGUF with pinned llama.cpp ARM64 JNI, resumable model install, checksum and memory-aware inference.
+1. **Workspace** — local project tree, editor, templates, ZIP import/export and AI-generated file application.
+2. **Offline AI** — Qwen2.5-Coder-3B-Instruct Q4_K_M download, GGUF validation and llama.cpp ARM64 JNI inference; device testing is still required.
 3. **Build engine** — Android ARM64 runtime, Gradle, SDK/build tools and complete offline dependency repository; enabled only after physical-device smoke tests.
 4. **Installer** — APK validation, SHA-256, FileProvider and Android package installer confirmation.
 5. **Diagnostics** — build logs, exit code, fresh APK checks, storage/RAM checks and explicit unsupported-feature status.
