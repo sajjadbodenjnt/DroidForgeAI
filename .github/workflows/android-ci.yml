@@ -1,5 +1,9 @@
 name: Android CI and remote project builder
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [ main ]
@@ -24,7 +28,7 @@ permissions:
 jobs:
   debug-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - name: Checkout DroidForgeAI
         uses: actions/checkout@v4
@@ -37,8 +41,6 @@ jobs:
 
       - name: Configure preinstalled Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n1)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
@@ -72,16 +74,29 @@ jobs:
                       raise SystemExit("Unsafe ZIP path")
               z.extractall(root)
           PY
-          PROJECT_DIR="$(find workspace -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n1)"
-          if [ -z "$PROJECT_DIR" ]; then
-            PROJECT_DIR="$(find workspace -type f \( -name build.gradle -o -name build.gradle.kts \) -printf '%h\n' | head -n1)"
-          fi
+          PROJECT_DIR="$(python3 - <<'PY'
+          import os
+          candidates=[]
+          for root, dirs, files in os.walk("workspace"):
+              dirs[:] = [d for d in dirs if d not in (".git", ".gradle", "build")]
+              if "settings.gradle" in files or "settings.gradle.kts" in files:
+                  app=os.path.join(root,"app")
+                  gradles=[os.path.join(app,n) for n in ("build.gradle","build.gradle.kts")]
+                  if any(os.path.isfile(p) and "com.android.application" in open(p,errors="ignore").read() for p in gradles):
+                      candidates.append(root)
+          if not candidates:
+              raise SystemExit("No Gradle root with app Android application module was found")
+          candidates.sort(key=lambda p:(p.count(os.sep),len(p)))
+          print(candidates[0])
+          PY
+          )"
           test -n "$PROJECT_DIR"
           rm -f "$PROJECT_DIR/local.properties"
+          find "$PROJECT_DIR" -type d -path '*/build/outputs/apk' -prune -exec rm -rf {} +
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           case "$BUILD_TASK" in
-            assembleDebug|assembleRelease|bundleDebug|bundleRelease|test|testDebugUnitTest) ;;
-            *) echo "Unsupported Gradle task"; exit 2 ;;
+            assembleDebug|assembleRelease) ;;
+            *) echo "APK upload supports assembleDebug or assembleRelease only"; exit 2 ;;
           esac
           echo "BUILD_TASK=$BUILD_TASK" >> "$GITHUB_ENV"
 
@@ -96,6 +111,20 @@ jobs:
             gradle --no-daemon "$BUILD_TASK"
           fi
 
+      - name: Verify imported APK output
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          VARIANT=debug
+          [ "$BUILD_TASK" = "assembleRelease" ] && VARIANT=release
+          APK_PATH="$(find "$PROJECT_DIR" -type f -path "*/build/outputs/apk/$VARIANT/*.apk" -size +0c | sort | head -n1)"
+          if [ -z "$APK_PATH" ]; then
+            echo "Gradle completed but no non-empty $VARIANT APK was produced."
+            find "$PROJECT_DIR" -path '*/build/outputs/*' -type f -print || true
+            exit 4
+          fi
+          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
+          echo "Verified APK: $APK_PATH ($(stat -c%s "$APK_PATH") bytes)"
+
       - name: Upload DroidForgeAI debug APK
         if: github.event_name != 'workflow_dispatch'
         uses: actions/upload-artifact@v4
@@ -109,7 +138,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: imported-project-apk
-          path: |
-            ${{ env.PROJECT_DIR }}/**/build/outputs/apk/**/*.apk
-            ${{ env.PROJECT_DIR }}/**/build/outputs/bundle/**/*.aab
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error

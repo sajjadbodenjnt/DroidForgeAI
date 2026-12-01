@@ -2,7 +2,6 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
-
 android {
     namespace = "com.droidforge.ai"
     compileSdk = 35
@@ -12,33 +11,27 @@ android {
         applicationId = "com.droidforge.ai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.4.0-offline-ai"
+        ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake {
-                cppFlags += listOf("-std=c++17", "-O2")
-                arguments += listOf("-DANDROID_STL=c++_shared")
+                cppFlags += listOf("-std=c++17")
             }
         }
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
     }
-
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
         }
     }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
 }
-
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
 }

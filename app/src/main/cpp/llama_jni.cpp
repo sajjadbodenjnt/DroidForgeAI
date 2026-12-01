@@ -66,7 +66,7 @@ Java_com_droidforge_ai_OfflineQwenEngine_nativeGenerate(
         "<|im_start|>assistant\n";
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
     const int token_count = -llama_tokenize(vocab, prompt.c_str(), prompt.size(), nullptr, 0, true, true);
-    if (token_count <= 0 || token_count > 3500) return env->NewStringUTF("Prompt is empty or exceeds the 3500-token limit.");
+    if (token_count <= 0 || token_count > 3000) return env->NewStringUTF("Prompt is empty or exceeds the 3000-token limit.");
 
     std::vector<llama_token> tokens(token_count);
     if (llama_tokenize(vocab, prompt.c_str(), prompt.size(), tokens.data(), tokens.size(), true, true) < 0)
