@@ -340,7 +340,9 @@ class MainActivity : Activity() {
                                         runCatching {
                                             val written = projects.applyGeneratedFiles(answer)
                                             updateStatus("Applied ${written.size} generated files to ${projects.activeProject?.name}")
-                                            toast("Updated files:\\n" + written.joinToString("\\n"))
+                                            toast("Updated files:
+" + written.joinToString("
+"))
                                             openFile(projects.defaultEntryFile())
                                         }.onFailure { error ->
                                             updateStatus("Could not apply AI output")
