@@ -88,13 +88,13 @@ class TermuxBuildEngine(private val context: Context) {
 
         onStatus("Exported project. Launching Termux build worker…")
         val intent = Intent("com.termux.RUN_COMMAND").apply {
-            setPackage("com.termux")
+            setClassName("com.termux", "com.termux.app.RunCommandService")
             putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
             putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("$base/$scriptName"))
             putExtra("com.termux.RUN_COMMAND_WORKDIR", base)
             putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
         }
-        context.sendBroadcast(intent, "com.termux.permission.RUN_COMMAND")
+        context.startForegroundService(intent)
         onStatus("Build command sent to Termux. Check Downloads/DroidForgeAI/build.log and build-result.txt. APK output: Downloads/DroidForgeAI/$apkName")
     }
 
