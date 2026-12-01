@@ -2,7 +2,7 @@ name: Android CI and remote project builder
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, complete-offline-builder ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -24,7 +24,7 @@ permissions:
 jobs:
   debug-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - name: Checkout DroidForgeAI
         uses: actions/checkout@v4
@@ -37,8 +37,6 @@ jobs:
 
       - name: Configure preinstalled Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n1)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
@@ -72,20 +70,25 @@ jobs:
                       raise SystemExit("Unsafe ZIP path")
               z.extractall(root)
           PY
-          PROJECT_DIR="$(find workspace -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n1)"
-          if [ -z "$PROJECT_DIR" ]; then
-            PROJECT_DIR="$(find workspace -type f \( -name build.gradle -o -name build.gradle.kts \) -printf '%h\n' | head -n1)"
-          fi
+          PROJECT_DIR="$(python3 - <<'PY'
+          import os
+          candidates=[]
+          for root, dirs, files in os.walk("workspace"):
+              dirs[:] = [d for d in dirs if d not in (".git", ".gradle", "build")]
+              if "settings.gradle" in files or "settings.gradle.kts" in files:
+                  app=os.path.join(root,"app")
+                  gradles=[os.path.join(app,n) for n in ("build.gradle","build.gradle.kts")]
+                  if any(os.path.isfile(p) and "com.android.application" in open(p,errors="ignore").read() for p in gradles):
+                      candidates.append(root)
+          if not candidates:
+              raise SystemExit("No Gradle root with app Android application module was found")
+          candidates.sort(key=lambda p:(p.count(os.sep),len(p)))
+          print(candidates[0])
+          PY
+          )"
           test -n "$PROJECT_DIR"
-          if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
-            echo "Imported project has no app/build.gradle(.kts) Android application module."
-            exit 3
-          fi
-          if ! grep -Eq 'com\.android\.application|com.android.application' "$PROJECT_DIR/app/build.gradle" "$PROJECT_DIR/app/build.gradle.kts" 2>/dev/null; then
-            echo "app module does not declare the Android application plugin."
-            exit 3
-          fi
           rm -f "$PROJECT_DIR/local.properties"
+          find "$PROJECT_DIR" -type d -path '*/build/outputs/apk' -prune -exec rm -rf {} +
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           case "$BUILD_TASK" in
             assembleDebug|assembleRelease) ;;
@@ -107,9 +110,11 @@ jobs:
       - name: Verify imported APK output
         if: github.event_name == 'workflow_dispatch'
         run: |
-          APK_PATH="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/*/*.apk' -size +0c | head -n1)"
+          VARIANT=debug
+          [ "$BUILD_TASK" = "assembleRelease" ] && VARIANT=release
+          APK_PATH="$(find "$PROJECT_DIR" -type f -path "*/build/outputs/apk/$VARIANT/*.apk" -size +0c | sort | head -n1)"
           if [ -z "$APK_PATH" ]; then
-            echo "Gradle completed but no non-empty APK was produced."
+            echo "Gradle completed but no non-empty $VARIANT APK was produced."
             find "$PROJECT_DIR" -path '*/build/outputs/*' -type f -print || true
             exit 4
           fi
