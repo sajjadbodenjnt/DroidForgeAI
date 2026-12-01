@@ -49,8 +49,8 @@ class TermuxBuildEngine(private val context: Context) {
             #!/data/data/com.termux/files/usr/bin/bash
             set -u
             BASE="$base"
-            WORK="$HOME/.droidforge/build-work"
-            mkdir -p "$WORK"
+            WORK="${'$'}HOME/.droidforge/build-work"
+            mkdir -p "${'$'}WORK"
             : > "$base/$logName"
             echo "RUNNING" > "$base/$resultName"
             exec > >(tee -a "$base/$logName") 2>&1
@@ -59,25 +59,25 @@ class TermuxBuildEngine(private val context: Context) {
             command -v gradle >/dev/null 2>&1 || fail "Run: pkg install gradle"
             command -v java >/dev/null 2>&1 || fail "Install an Android-compatible JDK in Termux"
             termux-setup-storage >/dev/null 2>&1 || true
-            rm -rf "$WORK/project"
-            mkdir -p "$WORK/project"
-            unzip -q "$base/$inputName" -d "$WORK/project" || fail "Project ZIP extraction failed"
-            ROOT="$(find "$WORK/project" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print | head -n1)"
-            [ -n "$ROOT" ] || fail "settings.gradle(.kts) not found"
-            ROOT="$(dirname "$ROOT")"
-            [ -f "$ROOT/app/build.gradle" ] || [ -f "$ROOT/app/build.gradle.kts" ] || fail "Android app module not found"
+            rm -rf "${'$'}WORK/project"
+            mkdir -p "${'$'}WORK/project"
+            unzip -q "$base/$inputName" -d "${'$'}WORK/project" || fail "Project ZIP extraction failed"
+            ROOT="$(find "${'$'}WORK/project" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print | head -n1)"
+            [ -n "${'$'}ROOT" ] || fail "settings.gradle(.kts) not found"
+            ROOT="$(dirname "${'$'}ROOT")"
+            [ -f "${'$'}ROOT/app/build.gradle" ] || [ -f "${'$'}ROOT/app/build.gradle.kts" ] || fail "Android app module not found"
             SDK=""
-            for CANDIDATE in "${ANDROID_HOME:-}" "$HOME/android-sdk" "$HOME/Android/Sdk" "$PREFIX/opt/android-sdk"; do
-              if [ -n "$CANDIDATE" ] && [ -f "$CANDIDATE/platforms/android-35/android.jar" ]; then SDK="$CANDIDATE"; break; fi
+            for CANDIDATE in "${'$'}{ANDROID_HOME:-}" "${'$'}HOME/android-sdk" "${'$'}HOME/Android/Sdk" "${'$'}PREFIX/opt/android-sdk"; do
+              if [ -n "${'$'}CANDIDATE" ] && [ -f "${'$'}CANDIDATE/platforms/android-35/android.jar" ]; then SDK="${'$'}CANDIDATE"; break; fi
             done
-            [ -n "$SDK" ] || fail "Android SDK android-35 not found. Set ANDROID_HOME and install platform/build-tools."
-            export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
-            cd "$ROOT" || fail "Cannot enter project directory"
+            [ -n "${'$'}SDK" ] || fail "Android SDK android-35 not found. Set ANDROID_HOME and install platform/build-tools."
+            export ANDROID_HOME="${'$'}SDK" ANDROID_SDK_ROOT="${'$'}SDK"
+            cd "${'$'}ROOT" || fail "Cannot enter project directory"
             rm -rf app/build/outputs/apk/debug
             if [ -f ./gradlew ]; then chmod +x ./gradlew; ./gradlew --offline --no-daemon --max-workers=2 assembleDebug; else gradle --offline --no-daemon --max-workers=2 assembleDebug; fi || fail "Gradle build failed. Dependencies may not be cached for offline mode."
             APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
-            [ -n "$APK" ] || fail "No non-empty Debug APK was produced"
-            cp "$APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
+            [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
+            cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
             echo "SUCCESS:$base/$apkName" > "$base/$resultName"
             echo "BUILD SUCCESS: $base/$apkName"
         """.trimIndent()
