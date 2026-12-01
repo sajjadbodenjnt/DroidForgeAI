@@ -77,11 +77,19 @@ jobs:
             PROJECT_DIR="$(find workspace -type f \( -name build.gradle -o -name build.gradle.kts \) -printf '%h\n' | head -n1)"
           fi
           test -n "$PROJECT_DIR"
+          if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "Imported project has no app/build.gradle(.kts) Android application module."
+            exit 3
+          fi
+          if ! grep -Eq 'com\.android\.application|com.android.application' "$PROJECT_DIR/app/build.gradle" "$PROJECT_DIR/app/build.gradle.kts" 2>/dev/null; then
+            echo "app module does not declare the Android application plugin."
+            exit 3
+          fi
           rm -f "$PROJECT_DIR/local.properties"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           case "$BUILD_TASK" in
-            assembleDebug|assembleRelease|bundleDebug|bundleRelease|test|testDebugUnitTest) ;;
-            *) echo "Unsupported Gradle task"; exit 2 ;;
+            assembleDebug|assembleRelease) ;;
+            *) echo "APK upload supports assembleDebug or assembleRelease only"; exit 2 ;;
           esac
           echo "BUILD_TASK=$BUILD_TASK" >> "$GITHUB_ENV"
 
@@ -96,6 +104,18 @@ jobs:
             gradle --no-daemon "$BUILD_TASK"
           fi
 
+      - name: Verify imported APK output
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          APK_PATH="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/*/*.apk' -size +0c | head -n1)"
+          if [ -z "$APK_PATH" ]; then
+            echo "Gradle completed but no non-empty APK was produced."
+            find "$PROJECT_DIR" -path '*/build/outputs/*' -type f -print || true
+            exit 4
+          fi
+          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
+          echo "Verified APK: $APK_PATH ($(stat -c%s "$APK_PATH") bytes)"
+
       - name: Upload DroidForgeAI debug APK
         if: github.event_name != 'workflow_dispatch'
         uses: actions/upload-artifact@v4
@@ -109,7 +129,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: imported-project-apk
-          path: |
-            ${{ env.PROJECT_DIR }}/**/build/outputs/apk/**/*.apk
-            ${{ env.PROJECT_DIR }}/**/build/outputs/bundle/**/*.aab
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
