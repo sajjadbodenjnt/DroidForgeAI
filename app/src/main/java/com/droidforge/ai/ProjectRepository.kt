@@ -94,6 +94,11 @@ class ProjectRepository(context: Context) {
         return runCatching { project.toPath().relativize(file.toPath()).toString() }.getOrDefault(file.name)
     }
 
+    fun applyGeneratedFiles(response: String): List<String> {
+        check(activeProject != null) { "Create or open a project first." }
+        return workspace.applyModelFiles(response)
+    }
+
     fun exportZip(destination: Uri): Int {
         val project = activeProject ?: error("No active project")
         val output = appContext.contentResolver.openOutputStream(destination)
