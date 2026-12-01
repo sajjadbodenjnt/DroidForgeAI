@@ -14,12 +14,12 @@ DroidForgeAI is an Android app-development workspace. Source editing, offline AI
 - Offline build-engine readiness diagnostics.
 - One-tap resumable Qwen2.5-Coder-3B-Instruct Q4_K_M model download from the official Hugging Face repository, with GGUF header/size validation and partial-download resume.
 - Offline AI response can be reviewed and applied as multiple project files using `// FILE:` blocks and path-traversal checks.
-- Build adapter that invokes Gradle with offline mode only if configured runtime files exist; it rejects stale or invalid APK outputs.
+- Termux local-build bridge: exports the active project to shared Downloads and dispatches an offline Gradle build to an installed Termux environment; the resulting APK is written to Downloads/DroidForgeAI/DroidForgeAI-built.apk. This requires Termux setup and the user's Android-compatible JDK/Gradle/SDK.
 - CI workflow builds the DroidForgeAI host application and uploads a debug APK artifact.
 
 ## Not yet verified / not complete
 
-**This is not yet a complete standalone offline APK builder.** The app does not ship a verified Android ARM64 JDK, Gradle runtime, Android SDK/build-tools, or the complete offline Maven dependency closure. The local APK build action therefore reports missing prerequisites instead of pretending to compile projects.
+**This is not yet a complete standalone offline APK builder.** The app does not bundle its own verified Android ARM64 JDK, Gradle runtime, Android SDK/build-tools, or complete offline Maven dependency closure. A new Termux bridge can use a toolchain already installed by the user, but that is an external local dependency and has not yet been verified on a physical phone.
 
 **Offline Qwen inference still requires physical-device verification.** The APK now packages the ARM64 llama.cpp JNI libraries and provides a resumable one-tap Q4_K_M model download, but model download, RAM use, model load and a real inference response have not yet been verified on a physical ARM64 Android device.
 
@@ -34,6 +34,15 @@ Desktop Linux JDK/SDK binaries cannot be assumed to execute inside an Android ap
 3. **Build engine** — Android ARM64 runtime, Gradle, SDK/build tools and complete offline dependency repository; enabled only after physical-device smoke tests.
 4. **Installer** — APK validation, SHA-256, FileProvider and Android package installer confirmation.
 5. **Diagnostics** — build logs, exit code, fresh APK checks, storage/RAM checks and explicit unsupported-feature status.
+
+## Termux local build setup
+
+1. Install Termux from its official F-Droid or GitHub distribution (do not mix signing sources).
+2. In Termux, run `termux-setup-storage` and grant storage access.
+3. Add `allow-external-apps=true` to `~/.termux/termux.properties`, then restart Termux.
+4. Ensure `java`, `gradle`, `unzip`, Android SDK platform 35 and build-tools 35.0.0 are installed. Set `ANDROID_HOME` to the SDK directory (the app checks `$ANDROID_HOME`, `$HOME/android-sdk`, `$HOME/Android/Sdk`, and `$PREFIX/opt/android-sdk`).
+5. Ensure Gradle plugin/dependency artifacts are already cached; the bridge runs `assembleDebug --offline`. If a dependency is not cached, the build fails with a Gradle resolution error.
+6. In DroidForgeAI tap **BUILD LOCALLY VIA TERMUX**. Inspect `Download/DroidForgeAI/build.log` and `build-result.txt`; the APK target is `Download/DroidForgeAI/DroidForgeAI-built.apk`. Then use **Select APK to install**.
 
 ## Build and test
 
