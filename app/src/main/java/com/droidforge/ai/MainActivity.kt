@@ -404,7 +404,7 @@ class MainActivity : Activity() {
         val project = projects.activeProject ?: return toast("Open a project first")
         saveCurrentFile()
         AlertDialog.Builder(this).setTitle("Local build via Termux")
-            .setMessage("Uses your installed Termux Java, Gradle and Android SDK. In Termux, set allow-external-apps=true in ~/.termux/termux.properties, run termux-setup-storage, then restart Termux. Install unzip, Gradle, Java and Android SDK platform 35. Build runs offline; required Gradle dependencies must already be cached.")
+            .setMessage("Uses your installed Termux Java, Gradle and Android SDK. In Termux, run termux-setup-storage and set allow-external-apps=true in ~/.termux/termux.properties, then restart Termux. In Android Settings > Apps > DroidForgeAI > Permissions > Additional permissions, grant Run commands in Termux environment. Grant Termux storage access. Install unzip, Gradle, Java and Android SDK platform 35. Build runs offline; required Gradle dependencies must already be cached.")
             .setPositiveButton("Start build") { _, _ ->
                 updateStatus("Preparing local Termux build…")
                 Thread {
