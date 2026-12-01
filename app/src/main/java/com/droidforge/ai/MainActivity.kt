@@ -134,7 +134,11 @@ class MainActivity : Activity() {
             setTextColor(0xFF72DDB7.toInt())
             setPadding(0, 18, 0, 6)
         })
-        page.addView(action("BUILD IMPORTED PROJECT ON GITHUB (REMOTE)") { remoteBuildDialog() }.apply {\n            textSize = 14f\n            setBackgroundColor(0xFF245A9B.toInt())\n        })\n        page.addView(TextView(this).apply {\n            text = "Remote build uploads this project source ZIP to the configured GitHub repository. This repository is currently public, so uploaded source files may be visible publicly. Use a private repository for confidential code."\n            textSize = 11f\n            setTextColor(0xFFFFD18A.toInt())\n        })\n        page.addView(action("BUILD LOCALLY VIA TERMUX") { buildViaTermux() })\n        page.addView(action("CHECK OFFLINE BUILD ENGINE") { inspectBuildEngine() })
+        page.addView(action("BUILD IMPORTED PROJECT ON GITHUB (REMOTE)") { remoteBuildDialog() }.apply {
+            textSize = 14f
+            setBackgroundColor(0xFF245A9B.toInt())
+        })
+        page.addView(TextView(this).apply {\n            text = "Remote build uploads this project source ZIP to the configured GitHub repository. This repository is currently public, so uploaded source files may be visible publicly. Use a private repository for confidential code."\n            textSize = 11f\n            setTextColor(0xFFFFD18A.toInt())\n        })\n        page.addView(action("BUILD LOCALLY VIA TERMUX") { buildViaTermux() })\n        page.addView(action("CHECK OFFLINE BUILD ENGINE") { inspectBuildEngine() })
         page.addView(action("BUILD DEBUG APK") { buildDebugApk() }.apply {
             textSize = 15f
             setBackgroundColor(0xFF176B55.toInt())
