@@ -58,7 +58,7 @@ class TermuxBuildEngine(private val context: Context) {
             command -v unzip >/dev/null 2>&1 || fail "Run: pkg install unzip"
             command -v gradle >/dev/null 2>&1 || fail "Run: pkg install gradle"
             command -v java >/dev/null 2>&1 || fail "Install an Android-compatible JDK in Termux"
-            termux-setup-storage >/dev/null 2>&1 || true
+
             rm -rf "${'$'}WORK/project"
             mkdir -p "${'$'}WORK/project"
             unzip -q "$base/$inputName" -d "${'$'}WORK/project" || fail "Project ZIP extraction failed"
