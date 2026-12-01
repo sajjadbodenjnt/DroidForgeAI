@@ -11,7 +11,7 @@ import java.util.zip.ZipInputStream
 class GitHubBuildClient(private val context: Context, private val token: String) {
     private val owner = "sajjadbodenjnt"
     private val repository = "DroidForgeAI"
-    private val branch = "main"
+    private val branch = "complete-offline-builder"
 
     fun build(projectDirectory: File, buildTask: String, onStatus: (String) -> Unit): File {
         require(token.startsWith("github_pat_") || token.startsWith("ghp_")) {
