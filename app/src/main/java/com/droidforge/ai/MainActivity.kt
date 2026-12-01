@@ -306,8 +306,19 @@ class MainActivity : Activity() {
                                 val output = TextView(this).apply { text = answer; textSize = 13f; setTextIsSelectable(true); setPadding(16, 12, 16, 12) }
                                 AlertDialog.Builder(this).setTitle("Offline Qwen response")
                                     .setView(ScrollView(this).apply { addView(output) })
-                                    .setPositiveButton("Close", null).show()
-                                updateStatus("Review generated code before applying it.")
+                                    .setPositiveButton("Apply files") { _, _ ->
+                                        runCatching {
+                                            val written = projects.applyGeneratedFiles(answer)
+                                            updateStatus("Applied ${written.size} generated files to ${projects.activeProject?.name}")
+                                            toast("Updated files:\\n" + written.joinToString("\\n"))
+                                            openFile(projects.defaultEntryFile())
+                                        }.onFailure { error ->
+                                            updateStatus("Could not apply AI output")
+                                            showLog(error.message ?: "AI output did not contain valid // FILE: blocks")
+                                        }
+                                    }
+                                    .setNegativeButton("Close", null).show()
+                                updateStatus("AI response ready. Review it, then apply files to the project.")
                             }.onFailure { updateStatus("Offline AI unavailable"); toast(it.message ?: "Inference failed") }
                         }
                     }.start()
