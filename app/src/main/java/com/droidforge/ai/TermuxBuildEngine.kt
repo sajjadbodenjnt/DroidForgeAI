@@ -75,7 +75,10 @@ class TermuxBuildEngine(private val context: Context) {
             rm -rf app/build/outputs/apk/debug
             if [ -f ./gradlew ]; then
               chmod +x ./gradlew
-              if ! ./gradlew --offline --no-daemon --max-workers=2 assembleDebug; then\n                echo "Offline dependency cache incomplete; retrying once with network to prepare the cache."\n                ./gradlew --no-daemon --max-workers=2 assembleDebug || fail "Gradle build failed even with network access."\n              fi
+              if ! ./gradlew --offline --no-daemon --max-workers=2 assembleDebug; then
+                echo "Offline cache incomplete; retrying once online to download missing Gradle dependencies."
+                ./gradlew --no-daemon --max-workers=2 assembleDebug || fail "Gradle build failed even with network access."
+              fi
             else
               GRADLE_HOME="${'$'}HOME/.droidforge/gradle-8.9"
               if [ ! -x "${'$'}GRADLE_HOME/bin/gradle" ]; then
@@ -85,8 +88,11 @@ class TermuxBuildEngine(private val context: Context) {
                 curl -fL --retry 3 "https://services.gradle.org/distributions/gradle-8.9-bin.zip" -o "${'$'}HOME/.droidforge/gradle-8.9-bin.zip" || fail "Could not download the pinned Gradle 8.9 runtime"
                 unzip -q "${'$'}HOME/.droidforge/gradle-8.9-bin.zip" -d "${'$'}HOME/.droidforge" || fail "Gradle 8.9 archive extraction failed"
               fi
-              if ! "${'
-            fi || fail "Gradle build failed. Missing cached plugins/dependencies must be downloaded once before offline builds."
+              if ! "${'$'}GRADLE_HOME/bin/gradle" --offline --no-daemon --max-workers=2 assembleDebug; then
+                echo "Offline cache incomplete; retrying once online to download missing Gradle dependencies."
+                "${'$'}GRADLE_HOME/bin/gradle" --no-daemon --max-workers=2 assembleDebug || fail "Gradle build failed even with network access."
+              fi
+            fi
             APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print | head -n1)"
             [ -n "${'$'}APK" ] || fail "No non-empty Debug APK was produced"
             cp "${'$'}APK" "$base/$apkName" || fail "Could not copy APK to Downloads"
