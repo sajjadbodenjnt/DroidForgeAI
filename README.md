@@ -40,8 +40,8 @@ Desktop Linux JDK/SDK binaries cannot be assumed to execute inside an Android ap
 1. Install Termux from its official F-Droid or GitHub distribution (do not mix signing sources).
 2. In Termux, run `termux-setup-storage` and grant storage access.
 3. Add `allow-external-apps=true` to `~/.termux/termux.properties`, then restart Termux. In Android Settings → Apps → DroidForgeAI → Permissions → Additional permissions, grant **Run commands in Termux environment**.
-4. Ensure `java`, `gradle`, `unzip`, Android SDK platform 35 and build-tools 35.0.0 are installed. Set `ANDROID_HOME` to the SDK directory (the app checks `$ANDROID_HOME`, `$HOME/android-sdk`, `$HOME/Android/Sdk`, and `$PREFIX/opt/android-sdk`).
-5. Ensure Gradle plugin/dependency artifacts are already cached; the bridge runs `assembleDebug --offline`. If a dependency is not cached, the build fails with a Gradle resolution error.
+4. Ensure `java`, `curl`, `unzip`, Android SDK platform 35 and build-tools 35.0.0 are installed. If the project has no Gradle wrapper, the bridge downloads a pinned Gradle 8.9 distribution once. Set `ANDROID_HOME` to the SDK directory (the app checks `$ANDROID_HOME`, `$HOME/android-sdk`, `$HOME/Android/Sdk`, and `$PREFIX/opt/android-sdk`).
+5. The bridge tries `assembleDebug --offline` first. If dependency artifacts are missing, it retries once online to populate the Gradle cache; later builds can run offline when project dependencies are unchanged.
 6. In DroidForgeAI tap **BUILD LOCALLY VIA TERMUX**. Inspect `Download/DroidForgeAI/build.log` and `build-result.txt`; the APK target is `Download/DroidForgeAI/DroidForgeAI-built.apk`. Then use **Select APK to install**.
 
 ## Build and test
